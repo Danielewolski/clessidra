@@ -7,52 +7,62 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Clessidra">
-<meta name="theme-color" content="#07070c">
+<meta name="theme-color" content="#07070A">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="preload" href="fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <title>Clessidra</title>
 </head>
 <body>
-<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
-<div class="grain" aria-hidden="true"></div>
 
 <button id="unlockBanner" class="banner" hidden>🔈 Tocca per attivare il suono</button>
 
 <main id="home" class="home">
   <header class="top">
-    <h1 class="brand">Clessidra</h1>
-    <button id="soundBtn" class="icon-btn" aria-label="Prova il suono">
-      <svg viewBox="0 0 24 24"><path d="M4 9.5v5a1 1 0 0 0 1 1h3l4.3 3.6a1 1 0 0 0 1.7-.8V5.7a1 1 0 0 0-1.7-.8L8 8.5H5a1 1 0 0 0-1 1z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+    <h1 class="brand">Cles<br>sidra<span class="dot">.</span></h1>
+    <button id="soundBtn" class="o-btn" aria-label="Suono">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
     </button>
   </header>
 
-  <h2>Nuovo</h2>
-  <div class="hero">
-    <button class="hero-card" data-new="round" style="--c:#12b15a; --i:0">
-      <span class="hero-ic">🔁</span>
-      <span class="hero-t">Round</span>
-      <span class="hero-s">Lavoro + riposo, per N round</span>
+  <button id="quick" class="quick" hidden>
+    <i class="quick-stripes" aria-hidden="true"></i>
+    <span class="quick-tx">
+      <span class="quick-k">AVVIO RAPIDO</span>
+      <span id="quickName" class="quick-n"></span>
+      <span id="quickMeta" class="quick-m"></span>
+    </span>
+    <span class="quick-play" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>
+    </span>
+  </button>
+
+  <div class="tiles">
+    <button class="tile" data-new="round" style="--c:#FF3D9A; --i:0">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+      <span>Round</span>
     </button>
-    <button class="hero-card" data-new="tabata" style="--c:#ff7a1a; --i:1">
-      <span class="hero-ic">⚡</span>
-      <span class="hero-t">Tabata</span>
-      <span class="hero-s">Round ripetuti in più cicli</span>
+    <button class="tile" data-new="tabata" style="--c:#FF8A1F; --i:1">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+      <span>Tabata</span>
     </button>
-    <button id="heroWatch" class="hero-card wide" style="--c:#0891b2; --i:2">
-      <span class="hero-ic">⏱️</span>
-      <span class="hero-t">Cronometro</span>
-      <span id="heroWatchSub" class="hero-s">Tempo libero, con i giri</span>
+    <button id="heroWatch" class="tile" style="--c:#3DE0FF; --i:2">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M10 2h4"/></svg>
+      <span>Crono</span>
+      <small id="heroWatchSub"></small>
     </button>
   </div>
 
-  <h2>Preset</h2>
+  <div class="sec-h"><h2>Preset</h2><span id="presetCount"></span></div>
   <div id="presetList" class="wlist"></div>
 
-  <h2>I miei</h2>
+  <div class="sec-h"><h2>I miei</h2><span id="mineCount"></span></div>
   <div id="mineList" class="wlist"></div>
-  <p id="mineEmpty" class="empty">Crea un allenamento con <b>Round</b> o <b>Tabata</b> e salvalo:<br>resta solo su questo dispositivo.</p>
+  <p id="mineEmpty" class="empty">Crea un allenamento con <b>Round</b> o <b>Tabata</b> e salvalo: resta solo su questo telefono.</p>
   <div class="bottom-space"></div>
 </main>
 
@@ -61,49 +71,31 @@
   <div id="wipes" class="wipes"></div>
   <div class="flash"></div>
   <header class="r-top">
-    <button id="rClose" class="icon-btn" aria-label="Interrompi">
-      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+    <button id="rClose" class="o-btn" aria-label="Interrompi">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
     <div id="rName" class="r-title"></div>
-    <button id="wakeDot" class="icon-btn wake" aria-label="Stato schermo">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-    </button>
+    <div class="r-tot"><b id="rLeft"></b><span id="rLeftLbl">rimanente</span></div>
   </header>
-  <div class="prog"><div id="progSegs" class="segs"></div><div id="progFill" class="fill"></div></div>
-
-  <div class="r-main">
-    <div class="r-label-wrap"><div id="rLabel" class="r-label"></div></div>
-    <div class="r-stage">
-      <div class="ring-wrap">
-        <svg class="ring" viewBox="0 0 400 400" aria-hidden="true">
-          <circle class="track" cx="200" cy="200" r="170"/>
-          <circle id="arc" class="arc" cx="200" cy="200" r="170" transform="rotate(-90 200 200)"/>
-          <circle id="head" class="head" cx="200" cy="30" r="10"/>
-        </svg>
-        <div class="readout">
-          <div id="rDigits" class="digits"></div>
-          <div id="rCount" class="count"></div>
-        </div>
-      </div>
+  <div class="r-head">
+    <div id="rLabel" class="r-label"></div>
+    <div id="rSub" class="r-sub"></div>
+  </div>
+  <div id="rStage" class="r-stage"><div id="rDigits" class="digits"></div></div>
+  <div class="r-foot">
+    <div id="rPills" class="pills"></div>
+    <div class="controls">
+      <button id="rPrev" class="o-btn md" aria-label="Fase precedente">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+      <button id="rPlay" class="ctl-big" aria-label="Pausa"></button>
+      <button id="rNextBtn" class="o-btn md" aria-label="Fase successiva">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l10 7-10 7V5z"/><path d="M19 5v14"/></svg>
+      </button>
     </div>
-    <div class="r-side">
-      <div class="meta">
-        <div class="meta-box"><span>Poi</span><b id="rNext"></b></div>
-        <div class="meta-box"><span id="rLeftLbl">Rimanente</span><b id="rLeft"></b></div>
-      </div>
-      <div class="controls">
-        <button id="rPrev" class="ctl" aria-label="Fase precedente">
-          <svg viewBox="0 0 24 24"><path d="M6 5v14M19 5.8v12.4a1 1 0 0 1-1.55.83L9 13.2a1.4 1.4 0 0 1 0-2.4l8.45-5.83A1 1 0 0 1 19 5.8z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <button id="rPlay" class="ctl big" aria-label="Pausa"></button>
-        <button id="rNextBtn" class="ctl" aria-label="Fase successiva">
-          <svg viewBox="0 0 24 24"><path d="M18 5v14M5 5.8v12.4a1 1 0 0 0 1.55.83L15 13.2a1.4 1.4 0 0 0 0-2.4L6.55 4.97A1 1 0 0 0 5 5.8z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-      </div>
-      <div class="done-actions">
-        <button id="rAgain" class="pill light">↻ Ripeti</button>
-        <button id="rExit" class="pill">Chiudi</button>
-      </div>
+    <div class="done-actions">
+      <button id="rAgain" class="btn lime">↻ Ripeti</button>
+      <button id="rExit" class="btn line">Chiudi</button>
     </div>
   </div>
   <canvas id="burst"></canvas>
@@ -112,8 +104,8 @@
     <div class="confirm-box">
       <b>Interrompere l'allenamento?</b>
       <div class="confirm-act">
-        <button id="cNo" class="pill light">Continua</button>
-        <button id="cYes" class="pill danger">Interrompi</button>
+        <button id="cNo" class="btn line">Continua</button>
+        <button id="cYes" class="btn pink">Interrompi</button>
       </div>
     </div>
   </div>
@@ -121,38 +113,26 @@
 
 <!-- Cronometro -->
 <section id="watch" class="run watch" hidden>
-  <div class="wipes"><div style="--c:#0891b2"></div></div>
+  <div class="wipes"><div style="--c:#3DE0FF"></div></div>
   <header class="r-top">
-    <button id="wClose" class="icon-btn" aria-label="Indietro">
-      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <button id="wClose" class="o-btn" aria-label="Indietro">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
     </button>
-    <div class="r-title">Cronometro</div>
-    <button class="icon-btn wake wake-w" aria-label="Stato schermo">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-    </button>
+    <div class="r-title">CRONOMETRO</div>
+    <div class="r-tot"><b id="wLapsN"></b><span>giri</span></div>
   </header>
-  <div class="r-main">
-    <div class="r-label-wrap"><div id="wLabel" class="r-label"></div></div>
-    <div class="r-stage">
-      <div class="ring-wrap">
-        <svg class="ring" viewBox="0 0 400 400" aria-hidden="true">
-          <circle class="track" cx="200" cy="200" r="170"/>
-          <circle id="wArc" class="arc" cx="200" cy="200" r="170" transform="rotate(-90 200 200)"/>
-          <circle id="wHead" class="head" cx="200" cy="30" r="10"/>
-        </svg>
-        <div class="readout">
-          <div id="wDigits" class="digits"></div>
-          <div id="wCs" class="cs"></div>
-        </div>
-      </div>
-    </div>
-    <div class="r-side">
-      <div id="laps" class="laps"></div>
-      <div class="controls">
-        <button id="wReset" class="ctl txt" aria-label="Azzera">Azzera</button>
-        <button id="wPlay" class="ctl big" aria-label="Avvia"></button>
-        <button id="wLap" class="ctl txt" aria-label="Giro">Giro</button>
-      </div>
+  <div class="r-head">
+    <div id="wLabel" class="r-label"></div>
+  </div>
+  <div id="wStage" class="r-stage">
+    <div class="w-read"><div id="wDigits" class="digits"></div><div id="wCs" class="cs"></div></div>
+  </div>
+  <div class="r-foot">
+    <div id="laps" class="laps"></div>
+    <div class="controls">
+      <button id="wReset" class="o-btn md txt" aria-label="Azzera">Azzera</button>
+      <button id="wPlay" class="ctl-big" aria-label="Avvia"></button>
+      <button id="wLap" class="o-btn md txt" aria-label="Giro">Giro</button>
     </div>
   </div>
 </section>
@@ -162,8 +142,8 @@
 <section id="sheet" class="sheet" hidden>
   <div class="grab"></div>
   <div class="seg" id="typeSeg">
-    <button data-type="round">🔁 Round</button>
-    <button data-type="tabata">⚡ Tabata</button>
+    <button data-type="round">Round</button>
+    <button data-type="tabata">Tabata</button>
     <i class="seg-pill"></i>
   </div>
   <input id="kName" type="text" placeholder="Nome (facoltativo)" maxlength="28" autocomplete="off">
@@ -173,8 +153,8 @@
     <div class="k-total-row"><span>Durata totale</span><b id="kTotal"></b></div>
   </div>
   <div class="sheet-actions">
-    <button id="kSave" class="ghost">Salva nei miei</button>
-    <button id="kStart" class="primary">Avvia</button>
+    <button id="kSave" class="btn line">Salva nei miei</button>
+    <button id="kStart" class="btn lime">Avvia</button>
   </div>
 </section>
 
@@ -185,8 +165,8 @@
   <div id="pkTitle" class="pk-title"></div>
   <div id="pkWheels" class="pk-wheels"></div>
   <div class="sheet-actions">
-    <button id="pkCancel" class="ghost">Annulla</button>
-    <button id="pkOk" class="primary">OK</button>
+    <button id="pkCancel" class="btn line">Annulla</button>
+    <button id="pkOk" class="btn lime">OK</button>
   </div>
 </section>
 
@@ -198,11 +178,11 @@
   <p class="snd-p">Tocca uno stile per sceglierlo e sentirlo: 3-2-1, inizio lavoro, inizio riposo.</p>
   <div id="sndList" class="snd-list"></div>
   <button id="sndVoice" class="snd-voice" role="switch" aria-checked="false">
-    <span class="snd-tx"><b>🗣️ Annuncia le fasi a voce</b><small>"Lavoro", "Riposo"… oltre al segnale</small></span>
+    <span class="snd-tx"><b>Annuncia le fasi a voce</b><small>"Lavoro", "Riposo"… oltre al segnale</small></span>
     <i class="switch"></i>
   </button>
   <p class="snd-note">Usa il volume dei <b>media</b> dell'iPhone, non quello della suoneria.</p>
-  <button id="sndDone" class="primary snd-done">Fatto</button>
+  <button id="sndDone" class="btn lime wide">Fatto</button>
 </section>
 
 <div id="toast" class="toast"></div>

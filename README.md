@@ -4,11 +4,11 @@ Timer per allenamenti **Round** e **Tabata**, pensato per iPhone e da vedere anc
 
 | Fase | Colore |
 |---|---|
-| Preparati | 🟡 giallo |
-| Lavoro | 🟢 verde |
-| Riposo | 🔴 rosso |
-| Riposo tra cicli (solo Tabata) | 🔵 blu |
-| Rinfrescati | 🟣 viola |
+| Preparati | 🔵 azzurro |
+| Lavoro | 🟢 verde lime |
+| Riposo | 🩷 magenta |
+| Riposo tra cicli (solo Tabata) | 🟠 arancio |
+| Rinfrescati | ⚫ nero |
 
 - **Round**: preparati → (lavoro + riposo) × round → rinfrescati.
 - **Tabata**: come Round, ma i round si ripetono per più **cicli**, con un riposo tra un ciclo e l'altro.
@@ -48,3 +48,6 @@ L'app si apre subito dalla cache e scarica la versione nuova in background. Dopo
 | `timers.json` | gli allenamenti per tutti |
 | `sw.js` | cache per l'uso offline |
 | `manifest.webmanifest`, `icons/` | icona e installazione |
+
+## Font
+Anton e Inter, in `fonts/`, sono di Google Fonts con licenza SIL Open Font License: inclusi nell'app per funzionare anche offline.

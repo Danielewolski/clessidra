@@ -7,11 +7,11 @@ const R = 170, C = 2 * Math.PI * R;
 
 // Fasi: colore di sfondo e colore del testo sopra
 const PH = {
-  prep: { label: 'Preparati', color: '#f5b400', ink: '#1b1400' },
-  work: { label: 'Lavoro', color: '#12b15a', ink: '#ffffff' },
-  rest: { label: 'Riposo', color: '#e5243b', ink: '#ffffff' },
-  cycleRest: { label: 'Riposo ciclo', color: '#2563eb', ink: '#ffffff' },
-  cool: { label: 'Rinfrescati', color: '#8b5cf6', ink: '#ffffff' },
+  prep: { label: 'Preparati', color: '#3DE0FF', ink: '#07070A' },
+  work: { label: 'Lavoro', color: '#C6FF3D', ink: '#07070A' },
+  rest: { label: 'Riposo', color: '#FF3D9A', ink: '#07070A' },
+  cycleRest: { label: 'Riposo ciclo', color: '#FF8A1F', ink: '#07070A' },
+  cool: { label: 'Rinfrescati', color: '#15151C', ink: '#FFFFFF', bar: '#5A5A6A' },
 };
 
 // Campi dell'editor (tempi in secondi)
@@ -115,7 +115,7 @@ function summary(w) {
 }
 function phaseBar(box, w) {
   box.replaceChildren(...buildPhases(w, true).map(p => {
-    const i = el('i'); i.style.flexGrow = p.dur; i.style.setProperty('--c', PH[p.kind].color); return i;
+    const i = el('i'); i.style.flexGrow = p.dur; i.style.setProperty('--c', PH[p.kind].bar || PH[p.kind].color); return i;
   }));
 }
 
@@ -318,6 +318,7 @@ function locate(e) {
   return -1;
 }
 function startSession(w, x, y) {
+  try { localStorage.setItem(KEY + '.last', JSON.stringify(w)); } catch { }
   S.ses = prepSession({ w: { ...w }, startAt: Date.now(), elapsed: 0, status: 'running' });
   save(); Wake.sync();
   openRun(x, y);
@@ -345,8 +346,8 @@ function finishSession() {
 }
 
 /* ---------- schermata allenamento ---------- */
-const RUN = { el: $('#run'), closing: null, idx: null, lastBlip: null, status: null, digits: $('#rDigits') };
-$('#arc').style.strokeDasharray = C;
+const RUN = { el: $('#run'), closing: null, idx: null, lastBlip: null, status: null, digits: $('#rDigits'), pillMode: '' };
+const theme = c => { document.querySelector('meta[name="theme-color"]').content = c; };
 
 function setDigits(box, str) {
   if (box._s === str) return;
@@ -354,7 +355,7 @@ function setDigits(box, str) {
   if (prev.length !== str.length) {
     box.replaceChildren();
     for (const ch of str) {
-      const slot = el('span', 'd' + (ch === ':' ? ' c' : ''));
+      const slot = el('span', 'd' + (ch === ':' || ch === '.' ? ' c' : ''));
       const inner = el('span'); inner.textContent = ch;
       slot.appendChild(inner); box.appendChild(slot);
     }
@@ -364,36 +365,77 @@ function setDigits(box, str) {
       const slot = box.children[i];
       slot.querySelectorAll('.out').forEach(n => n.remove());
       const old = slot.lastElementChild;
-      if (old) { old.className = 'out'; setTimeout(() => old.remove(), 380); }
+      if (old) { old.className = 'out'; setTimeout(() => old.remove(), 320); }
       const n = el('span', 'in'); n.textContent = ch;
       slot.appendChild(n);
     });
   }
   box._s = str;
-  box.classList.toggle('long', str.length > 5);
-  box.classList.toggle('short', str.length <= 4);
+  fitDigits(box);
 }
+// Cifre più grandi possibile nello spazio libero (Anton: cifra = .5em, due punti = .24em)
+function fitDigits(box, force) {
+  const stage = box.closest('.r-stage');
+  if (!stage || !box._s) return;
+  const W = stage.clientWidth, H = stage.clientHeight - (box.nextElementSibling ? 50 : 0);
+  const key = box._s.length + ':' + W + 'x' + H;
+  if (!force && box._fit === key) return;
+  const em = [...box._s].reduce((a, ch) => a + (ch === ':' || ch === '.' ? .24 : .5), 0);
+  box.style.fontSize = Math.max(40, Math.min(W * .98 / em, H / .84)) + 'px';
+  box._fit = key;
+}
+addEventListener('resize', () => $$('.digits').forEach(d => fitDigits(d, true)));
+
+// Tempo della fase: sotto il minuto solo i secondi ("09"), come sul display di una palestra
+const runTime = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return s < 60 ? pad(s) : s >= 3600 ? hms(s) : mss(s); };
 
 function reveal(node, x, y, open) {
   const rad = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
   return node.animate(
     [{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${rad}px at ${x}px ${y}px)` }],
-    { duration: open ? 750 : 500, easing: 'cubic-bezier(.75,0,.2,1)', direction: open ? 'normal' : 'reverse', fill: open ? 'none' : 'forwards' },
+    { duration: open ? 700 : 480, easing: 'cubic-bezier(.75,0,.2,1)', direction: open ? 'normal' : 'reverse', fill: open ? 'none' : 'forwards' },
   );
 }
 
-// Nuovo colore che si espande a cerchio dal centro dell'anello
+// Nuovo colore che si espande a cerchio dal centro delle cifre
 function wipeTo(color, instant) {
   const box = $('#wipes');
   const layer = el('div'); layer.style.setProperty('--c', color);
   box.appendChild(layer);
   if (instant) { [...box.children].slice(0, -1).forEach(n => n.remove()); return; }
-  const rc = $('.ring-wrap').getBoundingClientRect();
+  const rc = $('#rStage').getBoundingClientRect();
   const x = rc.left + rc.width / 2, y = rc.top + rc.height / 2;
   const rad = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
   layer.animate([{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${rad}px at ${x}px ${y}px)` }],
-    { duration: 650, easing: 'cubic-bezier(.65,0,.25,1)' })
+    { duration: 600, easing: 'cubic-bezier(.65,0,.25,1)' })
     .finished.then(() => { while (box.children.length > 1 && box.firstElementChild !== layer) box.firstElementChild.remove(); }).catch(() => { });
+}
+
+// Pallini dei round (fino a 40), oltre una barra continua, con ∞ niente
+const totalRounds = w => w.rounds * (w.type === 'tabata' ? w.cycles : 1);
+function setupPills(w) {
+  const box = $('#rPills');
+  box.className = 'pills';
+  if (isInf(w)) { RUN.pillMode = ''; box.replaceChildren(); return; }
+  const n = totalRounds(w);
+  if (n <= 40) {
+    RUN.pillMode = 'pills';
+    box.style.setProperty('--n', n);
+    box.replaceChildren(...Array.from({ length: n }, () => el('i')));
+  } else {
+    RUN.pillMode = 'bar';
+    box.classList.add('bar');
+    box.replaceChildren(el('i'));
+  }
+}
+function paintPills(p) {
+  if (RUN.pillMode !== 'pills') return;
+  const w = S.ses.w;
+  const cur = p.round ? (p.cycle - 1) * w.rounds + p.round : p.kind === 'cycleRest' ? p.cycle * w.rounds + .5 : p.kind === 'cool' ? Infinity : 0;
+  $$('#rPills i').forEach((d, i) => {
+    d.classList.toggle('on', i + 1 < cur);
+    d.classList.toggle('cur', i + 1 === cur);
+  });
 }
 
 function openRun(x = innerWidth / 2, y = innerHeight / 2) {
@@ -403,8 +445,8 @@ function openRun(x = innerWidth / 2, y = innerHeight / 2) {
   $('#rName').textContent = ses.w.name;
   const inf = isInf(ses.w);
   RUN.el.classList.toggle('inf', inf);
-  $('#rLeftLbl').textContent = inf ? 'Trascorso' : 'Rimanente';
-  $('#progSegs').replaceChildren(...(inf ? [] : ses.phases).map(p => { const i = el('i'); i.style.flexGrow = p.dur; i.style.setProperty('--c', PH[p.kind].color); return i; }));
+  $('#rLeftLbl').textContent = inf ? 'trascorso' : 'rimanente';
+  setupPills(ses.w);
   $('#confirm').hidden = true;
   RUN.el.classList.remove('done');
   RUN.el.hidden = false;
@@ -416,7 +458,7 @@ function openRun(x = innerWidth / 2, y = innerHeight / 2) {
 function closeRun() {
   S.ses = null; save(); Wake.sync();
   const b = $('#rClose').getBoundingClientRect();
-  document.querySelector('meta[name="theme-color"]').content = '#07070c';
+  theme('#07070A');
   const a = reveal(RUN.el, b.left + b.width / 2, b.top + b.height / 2, false);
   RUN.closing = a;
   a.finished.then(() => {
@@ -427,27 +469,25 @@ function closeRun() {
 }
 
 function onPhase(idx, first) {
-  const ses = S.ses, p = ses.phases[idx], ph = PH[p.kind];
+  const ses = S.ses, w = ses.w, p = ses.phases[idx], ph = PH[p.kind];
   RUN.el.style.setProperty('--ph', ph.color);
   RUN.el.style.setProperty('--ink', ph.ink);
-  document.querySelector('meta[name="theme-color"]').content = ph.color;
+  RUN.el.style.setProperty('--lineInk', ph.ink === '#FFFFFF' ? 'rgba(255,255,255,.25)' : 'rgba(7,7,10,.25)');
+  theme(ph.color);
   wipeTo(ph.color, first);
   const label = $('#rLabel');
   label.textContent = ph.label;
-  if (!first) label.animate([{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 500, easing: 'cubic-bezier(.2,.9,.2,1.3)' });
+  if (!first) label.animate([{ transform: 'translateX(-30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.2,.9,.2,1.2)' });
 
-  // Round e ciclo
-  const tab = ses.w.type === 'tabata';
-  let count = '';
-  if (p.round) count = (isInf(ses.w) ? `Round ${p.round}` : `Round ${p.round}/${ses.w.rounds}`) + (tab ? `<small>Ciclo ${p.cycle}/${ses.w.cycles}</small>` : '');
-  else if (p.kind === 'cycleRest') count = `Ciclo ${p.cycle}/${ses.w.cycles} finito`;
-  else if (p.kind === 'prep') count = 'Si parte!';
-  else if (p.kind === 'cool') count = 'Ben fatto 💪';
-  $('#rCount').innerHTML = count;
-
+  const tab = w.type === 'tabata';
+  let where = '';
+  if (p.round) where = (isInf(w) ? `Round ${p.round}` : `Round ${p.round} di ${w.rounds}`) + (tab && !isInf(w) && w.cycles > 1 ? ` · ciclo ${p.cycle}/${w.cycles}` : '');
+  else if (p.kind === 'cycleRest') where = `Ciclo ${p.cycle} di ${w.cycles} finito`;
+  else if (p.kind === 'prep') where = 'Si parte';
+  else if (p.kind === 'cool') where = 'Ben fatto';
   const nx = ses.phases[idx + 1];
-  $('#rNext').textContent = nx ? `${PH[nx.kind].label} ${short(nx.dur / 1000)}` : 'Fine 🎉';
-  $$('#progSegs i').forEach((s, i) => { s.classList.toggle('past', i < idx); s.classList.toggle('cur', i === idx); });
+  $('#rSub').textContent = where + (nx ? ` · poi ${PH[nx.kind].label.toLowerCase()} ${short(nx.dur / 1000)}` : ' · poi fine');
+  paintPills(p);
 
   if (ses.status === 'running') {
     if (!first || p.kind === 'work') {
@@ -462,16 +502,17 @@ function onPhase(idx, first) {
 function showDone() {
   const ses = S.ses;
   RUN.el.classList.add('done');
-  RUN.el.style.setProperty('--ink', '#fff');
-  RUN.el.style.setProperty('--ph', '#7c5cff');
-  wipeTo('#7c5cff', RUN.idx === null);
-  document.querySelector('meta[name="theme-color"]').content = '#7c5cff';
-  $('#rLabel').textContent = 'Completato';
-  $('#rLabel').animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 700, easing: 'cubic-bezier(.2,.9,.2,1.4)' });
-  setDigits(RUN.digits, big(ses.total));
-  const rounds = ses.w.rounds * (ses.w.type === 'tabata' ? ses.w.cycles : 1);
-  $('#rCount').innerHTML = `Tempo totale<small>${rounds} round fatti 🎉</small>`;
-  $('#arc').style.strokeDashoffset = 0;
+  RUN.el.style.setProperty('--ph', '#07070A');
+  RUN.el.style.setProperty('--ink', '#FFFFFF');
+  RUN.el.style.setProperty('--lineInk', 'rgba(255,255,255,.25)');
+  wipeTo('#07070A', RUN.idx === null);
+  theme('#07070A');
+  $('#rLabel').textContent = 'Fatto.';
+  $('#rLabel').animate([{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 650, easing: 'cubic-bezier(.2,.9,.2,1.4)' });
+  setDigits(RUN.digits, hms(Math.round(ses.total / 1000)));
+  $('#rSub').textContent = `Tempo totale · ${totalRounds(ses.w)} round`;
+  $('#rLeft').textContent = '';
+  $('#rLeftLbl').textContent = '';
 }
 
 function updateRun(now) {
@@ -494,29 +535,23 @@ function updateRun(now) {
 
   const p = ses.phases[idx];
   const left = p.dur - (e - ses.cum[idx]);
-  setDigits(RUN.digits, big(left));
-  const frac = clamp(left / p.dur, 0, 1);
-  $('#arc').style.strokeDashoffset = C * (1 - frac);
-  const a = (frac * 360 - 90) * Math.PI / 180;
-  $('#head').setAttribute('cx', 200 + R * Math.cos(a));
-  $('#head').setAttribute('cy', 200 + R * Math.sin(a));
-  $('#progFill').style.width = (e / ses.total * 100) + '%';
-  const leftTot = isInf(ses.w) ? fmt(e) : fmt(ses.total - e);
-  if ($('#rLeft').textContent !== leftTot) $('#rLeft').textContent = leftTot;
+  setDigits(RUN.digits, runTime(left));
+  if (RUN.pillMode === 'bar') $('#rPills i').style.width = (e / ses.total * 100) + '%';
+  const tot = isInf(ses.w) ? fmt(e) : fmt(ses.total - e);
+  if ($('#rLeft').textContent !== tot) $('#rLeft').textContent = tot;
 
   // Ultimi 3 secondi di ogni fase: bip, cifre che pulsano, lampo
   const sec = Math.ceil(left / 1000);
   const key = idx + ':' + sec;
   if (ses.status === 'running' && sec <= 3 && sec >= 1 && RUN.lastBlip !== key) {
     Sound.cue('tick');
-    RUN.digits.animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    $('.flash').animate([{ opacity: .35 }, { opacity: 0 }], { duration: 500, easing: 'ease-out' });
+    RUN.digits.animate([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 550, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    $('.flash').animate([{ opacity: .4 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' });
     RUN.lastBlip = key;
   }
-  $('#wakeDot').classList.toggle('on', !!Wake.s);
 }
 
-// Coriandoli a fine allenamento
+// Coriandoli a fine allenamento, nei colori neon
 function burst() {
   if (RUN.el.hidden) return;
   const cv = $('#burst');
@@ -524,13 +559,13 @@ function burst() {
   cv.width = W * dpr; cv.height = H * dpr;
   const ctx = cv.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const rc = $('.ring-wrap').getBoundingClientRect();
-  const cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2, rad = rc.width * 0.42;
-  const cols = Object.values(PH).map(p => p.color).concat('#ffffff', '#ffffff');
+  const rc = $('#rStage').getBoundingClientRect();
+  const cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2, rad = Math.min(rc.width, rc.height) * 0.35;
+  const cols = ['#C6FF3D', '#FF3D9A', '#3DE0FF', '#FF8A1F', '#FFE14D', '#FFFFFF'];
   const ps = Array.from({ length: 180 }, () => {
     const ang = Math.random() * Math.PI * 2, v = 3 + Math.random() * 11;
     return { x: cx + Math.cos(ang) * rad, y: cy + Math.sin(ang) * rad, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v,
-      w: 4 + Math.random() * 6, h: 3 + Math.random() * 4, rot: Math.random() * 6, vr: (Math.random() - .5) * .4,
+      w: 4 + Math.random() * 7, h: 3 + Math.random() * 4, rot: Math.random() * 6, vr: (Math.random() - .5) * .4,
       c: cols[Math.random() * cols.length | 0], life: 1, decay: .006 + Math.random() * .01 };
   });
   (function step() {
@@ -550,7 +585,6 @@ function burst() {
 
 /* ---------- cronometro ---------- */
 const WT = { el: $('#watch'), closing: null, state: null, lapsN: -1 };
-$('#wArc').style.strokeDasharray = C;
 const wElapsed = (now = Date.now()) => S.watch.running ? now - S.watch.startAt : S.watch.elapsed;
 const upSecs = ms => { const s = Math.floor(ms / 1000); return s >= 3600 ? hms(s) : mss(s); };
 const upCs = ms => '.' + pad(Math.floor(ms % 1000 / 10));
@@ -566,29 +600,29 @@ function renderLaps() {
   const laps = S.watch.laps, box = $('#laps');
   const splits = laps.map((t, i) => t - (i ? laps[i - 1] : 0));
   const best = Math.min(...splits), worst = Math.max(...splits);
-  const rows = splits.map((sp, i) => {
-    const r = el('div', 'lap' + (splits.length >= 3 && sp === best ? ' best' : splits.length >= 3 && sp === worst ? ' worst' : ''),
-      `<span class="ln">Giro ${i + 1}</span><span class="ls">${upSecs(sp)}${upCs(sp)}</span><span class="lt">${upSecs(laps[i])}${upCs(laps[i])}</span>`);
-    return r;
-  }).reverse();
+  const rows = splits.map((sp, i) =>
+    el('div', 'lap' + (splits.length >= 3 && sp === best ? ' best' : splits.length >= 3 && sp === worst ? ' worst' : ''),
+      `<span class="ln">Giro ${i + 1}</span><span class="ls">${upSecs(sp)}${upCs(sp)}</span><span class="lt">${upSecs(laps[i])}${upCs(laps[i])}</span>`)).reverse();
   if (laps.length) rows.unshift(el('div', 'lap live', `<span class="ln">Giro ${laps.length + 1}</span><span class="ls"></span><span class="lt"></span>`));
   box.replaceChildren(...rows);
+  $('#wLapsN').textContent = laps.length;
   WT.lapsN = laps.length;
+  fitDigits($('#wDigits'), true);
 }
 function openWatch(x = innerWidth / 2, y = innerHeight / 2) {
   if (WT.closing) { WT.closing.cancel(); WT.closing = null; }
   WT.state = null; $('#wDigits')._s = null;
-  renderLaps();
   WT.el.hidden = false;
+  renderLaps();
   document.body.classList.add('running');
-  document.querySelector('meta[name="theme-color"]').content = '#0891b2';
+  theme('#3DE0FF');
   updateWatch(Date.now());
   reveal(WT.el, x, y, true);
   WT.el.classList.remove('enter'); void WT.el.offsetWidth; WT.el.classList.add('enter');
 }
 function closeWatch() {
   const b = $('#wClose').getBoundingClientRect();
-  document.querySelector('meta[name="theme-color"]').content = '#07070c';
+  theme('#07070A');
   const a = reveal(WT.el, b.left + b.width / 2, b.top + b.height / 2, false);
   WT.closing = a;
   a.finished.then(() => {
@@ -601,21 +635,15 @@ function updateWatch(now) {
   const w = S.watch, e = wElapsed(now);
   setDigits($('#wDigits'), upSecs(e));
   $('#wCs').textContent = upCs(e);
-  const frac = (e % 60000) / 60000;
-  $('#wArc').style.strokeDashoffset = C * (1 - frac);
-  const a = (frac * 360 - 90) * Math.PI / 180;
-  $('#wHead').setAttribute('cx', 200 + R * Math.cos(a));
-  $('#wHead').setAttribute('cy', 200 + R * Math.sin(a));
   const state = w.running ? 'run' : e > 0 ? 'pause' : 'idle';
   if (state !== WT.state) {
     WT.el.classList.toggle('paused', state === 'pause');
-    WT.el.classList.toggle('idle', state === 'idle');
     $('#wLabel').textContent = state === 'run' ? 'Via!' : state === 'pause' ? 'In pausa' : 'Pronto';
     $('#wPlay').innerHTML = w.running ? ICON.pause : ICON.play;
     $('#wPlay').setAttribute('aria-label', w.running ? 'Pausa' : 'Avvia');
     $('#wReset').disabled = state !== 'pause';
     $('#wLap').disabled = state !== 'run';
-    if (WT.state !== null) $('#wLabel').animate([{ transform: 'scale(1.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.2,.9,.2,1.3)' });
+    if (WT.state !== null) $('#wLabel').animate([{ transform: 'translateX(-30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.2,.9,.2,1.2)' });
     WT.state = state;
   }
   const live = $('#laps .lap.live');
@@ -624,13 +652,10 @@ function updateWatch(now) {
     live.children[1].textContent = upSecs(sp) + upCs(sp);
     live.children[2].textContent = upSecs(e) + upCs(e);
   }
-  $('.wake-w').classList.toggle('on', !!Wake.s);
 }
 function updateHeroWatch() {
-  const e = wElapsed(), card = $('#heroWatch');
-  const live = e > 0;
-  card.classList.toggle('live', live);
-  $('#heroWatchSub').textContent = live ? `${S.watch.running ? 'In corso' : 'In pausa'} · ${upSecs(e)}` : 'Tempo libero, con i giri';
+  const e = wElapsed();
+  $('#heroWatchSub').textContent = e > 0 && S.watch.running ? upSecs(e) : e > 0 ? '❚❚ ' + upSecs(e) : '';
 }
 
 /* ---------- home ---------- */
@@ -642,29 +667,52 @@ async function loadPresets() {
   } catch { S.presets = []; }
   renderLists();
 }
+function plainSummary(w) {
+  let s = `${short(w.work)} lavoro · ${short(w.rest)} riposo · ${isInf(w) ? '∞' : w.rounds} round`;
+  if (w.type === 'tabata' && !isInf(w) && w.cycles > 1) s += ` · ${w.cycles} cicli`;
+  return s;
+}
 function makeCard(w, i, mineIndex) {
   const b = el('button', 'wcard',
-    `<div class="w-top"><span class="badge ${w.type}">${w.type === 'tabata' ? 'TABATA' : 'ROUND'}</span><span class="w-tot"></span></div>
-     <div class="w-name"></div><div class="w-sum">${summary(w)}</div><div class="pbar"></div>
-     <div class="w-act"><span class="ed" role="button" aria-label="Modifica">${ICON.edit}</span>${mineIndex != null ? `<span class="x" role="button" aria-label="Elimina">${ICON.x}</span>` : ''}</div>`);
+    `<div class="w-row"><div class="w-l"><span class="w-tag ${w.type}">${w.type === 'tabata' ? 'TABATA' : 'ROUND'}</span><span class="w-name"></span></div><span class="w-tot"></span></div>
+     <div class="pbar"></div>
+     <div class="w-foot"><span class="w-sum"></span><span class="w-act"><span class="ed" role="button" aria-label="Modifica">${ICON.edit}</span>${mineIndex != null ? `<span class="x" role="button" aria-label="Elimina">${ICON.x}</span>` : ''}</span></div>`);
   b.style.setProperty('--i', i);
   $('.w-name', b).textContent = w.name;
-  $('.w-tot', b).textContent = '⏱ ' + totalText(w);
+  $('.w-tot', b).textContent = totalText(w);
+  $('.w-sum', b).textContent = plainSummary(w);
   phaseBar($('.pbar', b), w);
   $('.ed', b).addEventListener('click', e => { e.stopPropagation(); openSheet(w, mineIndex); });
   const x = $('.x', b);
   if (x) x.addEventListener('click', e => {
     e.stopPropagation();
     b.classList.add('bye');
-    setTimeout(() => { S.mine.splice(mineIndex, 1); save(); renderLists(); }, 340);
+    setTimeout(() => { S.mine.splice(mineIndex, 1); save(); renderLists(); }, 300);
   });
   b.addEventListener('click', e => { Sound.unlock(); startSession(w, e.clientX, e.clientY); });
   return b;
+}
+// Avvio rapido: l'ultimo allenamento fatto, altrimenti il primo preset
+function lastWorkout() {
+  try { const l = JSON.parse(localStorage.getItem(KEY + '.last') || 'null'); if (l && l.work) return normalize(l); } catch { }
+  return S.presets[0] || null;
+}
+function renderQuick() {
+  const w = lastWorkout(), q = $('#quick');
+  q.hidden = !w;
+  if (!w) return;
+  $('#quickName').textContent = w.name;
+  $('#quickName').classList.toggle('long', w.name.length > 12);
+  $('#quickMeta').textContent = `${isInf(w) ? '∞' : totalRounds(w)} round · ${totalText(w)}`;
+  q.onclick = e => { Sound.unlock(); startSession(w, e.clientX, e.clientY); };
 }
 function renderLists() {
   $('#presetList').replaceChildren(...S.presets.map((w, i) => makeCard(w, i, null)));
   $('#mineList').replaceChildren(...S.mine.map((w, i) => makeCard(w, S.presets.length + i, i)));
   $('#mineEmpty').hidden = S.mine.length > 0;
+  $('#presetCount').textContent = `${S.presets.length} per tutti`;
+  $('#mineCount').textContent = S.mine.length ? `${S.mine.length} salvati` : '';
+  renderQuick();
 }
 
 /* ---------- editor ---------- */
@@ -691,7 +739,7 @@ function renderFields() {
        <div class="step"><button data-d="-1" aria-label="Meno">−</button><button class="val" aria-label="Scegli il valore"></button><button data-d="1" aria-label="Più">+</button></div>`);
     row.dataset.k = f.k;
     row.style.animationDelay = (i * 30) + 'ms';
-    if (f.ph) row.style.setProperty('--c', PH[f.ph].color);
+    if (f.ph) row.style.setProperty('--c', PH[f.ph].bar || PH[f.ph].color);
     $$('.step button[data-d]', row).forEach(btn => holdRepeat(btn, () => bump(f, +btn.dataset.d)));
     $('.val', row).addEventListener('click', () => openPicker(f));
     return row;
@@ -902,9 +950,7 @@ function boot() {
   $('#wPlay').addEventListener('click', wToggle);
   $('#wReset').addEventListener('click', wReset);
   $('#wLap').addEventListener('click', wLap);
-  $('.wake-w').addEventListener('click', () => toast(Wake.s
-    ? '☀️ Lo schermo resta acceso mentre il cronometro va'
-    : 'Schermo acceso non attivo: imposta Blocco automatico su "Mai"'));
+
   updateHeroWatch();
 
   $('#rPlay').addEventListener('click', togglePause);
@@ -925,9 +971,7 @@ function boot() {
   $('#cYes').addEventListener('click', () => { $('#confirm').hidden = true; closeRun(); });
   $('#rAgain').addEventListener('click', () => { const w = S.ses.w; startSession(w); });
   $('#rExit').addEventListener('click', closeRun);
-  $('#wakeDot').addEventListener('click', () => toast(Wake.s
-    ? '☀️ Lo schermo resta acceso durante l\'allenamento'
-    : 'Schermo acceso non attivo: imposta Blocco automatico su "Mai"'));
+
 
   // iOS sblocca l'audio solo dopo un tocco: ogni tocco lo tiene pronto
   ['touchend', 'click', 'keydown'].forEach(ev =>
