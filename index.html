@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Clessidra">
+<meta name="theme-color" content="#07070c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<title>Clessidra</title>
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="grain" aria-hidden="true"></div>
+
+<button id="unlockBanner" class="banner" hidden>🔈 Tocca per attivare il suono</button>
+
+<main id="home" class="home">
+  <header class="top">
+    <h1 class="brand">Clessidra</h1>
+    <button id="soundBtn" class="icon-btn" aria-label="Prova il suono">
+      <svg viewBox="0 0 24 24"><path d="M4 9.5v5a1 1 0 0 0 1 1h3l4.3 3.6a1 1 0 0 0 1.7-.8V5.7a1 1 0 0 0-1.7-.8L8 8.5H5a1 1 0 0 0-1 1z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+    </button>
+  </header>
+
+  <section id="activeSec" hidden>
+    <h2>In corso</h2>
+    <div id="activeList" class="active-list"></div>
+  </section>
+
+  <section>
+    <h2>Preset</h2>
+    <div id="presetGrid" class="grid"></div>
+  </section>
+
+  <section>
+    <h2>I miei</h2>
+    <div id="mineGrid" class="grid"></div>
+    <p id="mineEmpty" class="empty">Tocca <b>+</b> per creare un timer al volo.<br>Quelli che salvi restano solo su questo dispositivo.</p>
+  </section>
+  <div class="bottom-space"></div>
+</main>
+
+<button id="fab" class="fab" aria-label="Nuovo timer"><span>+</span></button>
+
+<!-- Vista a schermo intero -->
+<section id="focus" class="focus" hidden>
+  <div class="flash"></div>
+  <div class="waves"><i></i><i></i><i></i></div>
+  <header class="f-top">
+    <button id="fBack" class="icon-btn" aria-label="Indietro">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="f-title"><span id="fEmoji"></span><span id="fName"></span></div>
+    <button id="wakeDot" class="icon-btn wake" aria-label="Stato schermo">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </header>
+
+  <div class="f-stage">
+    <div class="ring-wrap">
+      <svg class="ring" viewBox="0 0 400 400" aria-hidden="true">
+        <defs>
+          <linearGradient id="rg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" class="s1"/><stop offset="1" class="s2"/>
+          </linearGradient>
+        </defs>
+        <g id="ticks"></g>
+        <circle class="track" cx="200" cy="200" r="170"/>
+        <circle id="arc" class="arc" cx="200" cy="200" r="170" transform="rotate(-90 200 200)"/>
+        <circle id="head" class="head" cx="200" cy="30" r="9"/>
+      </svg>
+      <div class="readout">
+        <div id="fDigits" class="digits"></div>
+        <div id="fSub" class="sub"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="f-controls">
+    <button id="fReset" class="ctl" aria-label="Ricomincia">
+      <svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Da capo</span>
+    </button>
+    <button id="fPlay" class="ctl big" aria-label="Pausa"></button>
+    <button id="fPlus" class="ctl" aria-label="Aggiungi un minuto"><b>+1</b><span>minuto</span></button>
+  </div>
+
+  <div class="f-done">
+    <button id="fStop" class="stop">Ferma</button>
+    <button id="fRepeat" class="ghost">↻ Ripeti</button>
+  </div>
+  <canvas id="burst"></canvas>
+</section>
+
+<!-- Nuovo timer -->
+<div id="sheetBg" class="sheet-bg" hidden></div>
+<section id="sheet" class="sheet" hidden>
+  <div class="grab"></div>
+  <div id="kDisplay" class="k-display">
+    <span></span><small>h</small><span></span><small>m</small><span></span><small>s</small>
+  </div>
+  <div class="chips">
+    <button data-add="30">+30s</button><button data-add="60">+1m</button><button data-add="300">+5m</button><button data-add="600">+10m</button>
+  </div>
+  <div class="keypad" id="keypad">
+    <button>1</button><button>2</button><button>3</button>
+    <button>4</button><button>5</button><button>6</button>
+    <button>7</button><button>8</button><button>9</button>
+    <button>00</button><button>0</button><button data-del aria-label="Cancella">⌫</button>
+  </div>
+  <input id="kName" type="text" placeholder="Nome (facoltativo)" maxlength="24" autocomplete="off">
+  <div id="kColors" class="swatches"></div>
+  <div id="kEmojis" class="emojis"></div>
+  <div class="sheet-actions">
+    <button id="kSave" class="ghost">Salva nei miei</button>
+    <button id="kStart" class="primary">Avvia</button>
+  </div>
+</section>
+
+<div id="toast" class="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
