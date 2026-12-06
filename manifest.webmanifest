@@ -1,6 +1,6 @@
 {
-  "name": "Clessidra",
-  "short_name": "Clessidra",
+  "name": "WolskiDev Timer",
+  "short_name": "WolskiDev Timer",
   "description": "Timer a schermo intero, visibile da lontano.",
   "lang": "it",
   "start_url": "./",

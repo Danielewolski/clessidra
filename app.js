@@ -2,7 +2,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const KEY = 'clessidra.v2';
+const KEY = 'clessidra.v2';  // nome storico: non cambiarlo, o si perdono gli allenamenti salvati
 const R = 170, C = 2 * Math.PI * R;
 
 // Fasi: colore di sfondo e colore del testo sopra

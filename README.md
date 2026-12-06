@@ -1,4 +1,6 @@
-# Clessidra ⏳
+# WolskiDev Timer ⏳
+
+Online su **https://timer.wolskidev.site**
 
 Timer per allenamenti **Round** e **Tabata**, pensato per iPhone e da vedere anche da lontano: ogni fase ha il suo colore a tutto schermo. È una web app (PWA) statica: niente server, niente database, funziona anche offline.
 
@@ -28,13 +30,13 @@ I tempi vanno in secondi (`20`) oppure come `"minuti:secondi"` (`"3:00"`). `cicl
 Gli allenamenti creati nell'app con **Round** o **Tabata** restano salvati solo sul dispositivo.
 
 ## Installarla su iPhone
-1. Apri il link di GitHub Pages in **Safari**.
+1. Apri **https://timer.wolskidev.site** in **Safari**.
 2. **Condividi → Aggiungi alla schermata Home**.
 3. Aprila dall'icona: si apre a schermo intero e funziona anche offline.
 
 ## Consigli
 - Tocca 🔊 in alto per sentire i suoni di lavoro e riposo e regolare il volume. Usa il volume dei **media**, non quello della suoneria.
-- Durante l'allenamento lo schermo resta acceso (icona ☀️ piena). Se non succede, imposta *Impostazioni → Schermo e luminosità → Blocco automatico → Mai*.
+- Durante l'allenamento lo schermo resta acceso. Se non succede, imposta *Impostazioni → Schermo e luminosità → Blocco automatico → Mai*.
 - L'app deve restare aperta e in primo piano: se la chiudi o blocchi il telefono, iOS la sospende e non suona. Il tempo resta comunque giusto quando la riapri.
 - Negli ultimi 3 secondi di ogni fase senti un bip e lo schermo lampeggia.
 

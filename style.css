@@ -1,4 +1,4 @@
-/* Clessidra — stile "Neon Arena" */
+/* WolskiDev Timer — stile "Neon Arena" */
 @font-face { font-family: Anton; src: url(fonts/anton.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: Inter; src: url(fonts/inter.woff2) format('woff2'); font-weight: 400 800; font-display: swap; }
 
@@ -51,6 +51,7 @@ button:disabled { opacity: .35; pointer-events: none; }
 .top { display: flex; justify-content: space-between; align-items: flex-start; }
 .brand { margin: 0; font-family: var(--display); font-weight: 400; font-size: 64px; line-height: .88; letter-spacing: .01em; text-transform: uppercase; animation: rise .6s cubic-bezier(.2, .8, .2, 1) both; }
 .brand .dot { color: var(--lime); }
+@media (max-width: 370px) { .brand { font-size: 50px; } }
 
 .quick { position: relative; overflow: hidden; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; text-align: left;
   min-height: 132px; padding: 18px 20px; border-radius: 22px; background: var(--lime); color: var(--bg);
