@@ -1,17 +1,30 @@
 # Clessidra ⏳
 
-Timer a schermo intero per iPhone, da vedere anche da lontano. È una web app (PWA) statica: niente server, niente database, funziona anche offline.
+Timer per allenamenti **Round** e **Tabata**, pensato per iPhone e da vedere anche da lontano: ogni fase ha il suo colore a tutto schermo. È una web app (PWA) statica: niente server, niente database, funziona anche offline.
 
-## Cambiare i timer di default
+| Fase | Colore |
+|---|---|
+| Preparati | 🟡 giallo |
+| Lavoro | 🟢 verde |
+| Riposo | 🔴 rosso |
+| Riposo tra cicli (solo Tabata) | 🔵 blu |
+| Rinfrescati | 🟣 viola |
+
+- **Round**: preparati → (lavoro + riposo) × round → rinfrescati.
+- **Tabata**: come Round, ma i round si ripetono per più **cicli**, con un riposo tra un ciclo e l'altro.
+- Una fase impostata a 0 viene saltata.
+
+## Cambiare gli allenamenti di default
 I preset che vedono tutti sono in [`timers.json`](timers.json):
 
 ```json
-{ "nome": "Pasta", "emoji": "🍝", "min": 10, "colore": "#ff9f43" }
+{ "nome": "Tabata classico", "tipo": "tabata", "preparati": 10, "lavoro": 20, "riposo": 10,
+  "round": 8, "cicli": 1, "riposoCicli": 0, "rinfrescati": 60 }
 ```
 
-Campi: `nome`, `emoji`, `ore`, `min`, `sec` (metti solo quelli che servono) e `colore` (`#rrggbb`). Modifica il file, fai commit e push: l'app scarica i preset nuovi alla prossima apertura.
+I tempi vanno in secondi (`20`) oppure come `"minuti:secondi"` (`"3:00"`). `cicli` e `riposoCicli` servono solo per il Tabata. Modifica il file, fai commit e push.
 
-I timer creati con **+** nell'app restano salvati solo sul dispositivo dove li hai creati.
+Gli allenamenti creati nell'app con **Round** o **Tabata** restano salvati solo sul dispositivo.
 
 ## Installarla su iPhone
 1. Apri il link di GitHub Pages in **Safari**.
@@ -19,10 +32,10 @@ I timer creati con **+** nell'app restano salvati solo sul dispositivo dove li h
 3. Aprila dall'icona: si apre a schermo intero e funziona anche offline.
 
 ## Consigli
-- Tocca 🔊 in alto per provare il suono e regolare il volume. Usa il volume dei **media**, non quello della suoneria.
-- Con un timer attivo lo schermo resta acceso (icona ☀️ gialla). Se non succede, imposta *Impostazioni → Schermo e luminosità → Blocco automatico → Mai*.
-- L'app deve restare aperta e in primo piano: se la chiudi o blocchi il telefono, iOS la sospende e non suona.
-- Quando suona, un tocco ovunque sullo schermo lo ferma.
+- Tocca 🔊 in alto per sentire i suoni di lavoro e riposo e regolare il volume. Usa il volume dei **media**, non quello della suoneria.
+- Durante l'allenamento lo schermo resta acceso (icona ☀️ piena). Se non succede, imposta *Impostazioni → Schermo e luminosità → Blocco automatico → Mai*.
+- L'app deve restare aperta e in primo piano: se la chiudi o blocchi il telefono, iOS la sospende e non suona. Il tempo resta comunque giusto quando la riapri.
+- Negli ultimi 3 secondi di ogni fase senti un bip e lo schermo lampeggia.
 
 ## Aggiornamenti
 L'app si apre subito dalla cache e scarica la versione nuova in background. Dopo un push di `index.html`, `style.css` o `app.js`, le modifiche si vedono alla **seconda** apertura. `timers.json` invece si aggiorna già alla prima.
@@ -31,6 +44,6 @@ L'app si apre subito dalla cache e scarica la versione nuova in background. Dopo
 | File | A cosa serve |
 |---|---|
 | `index.html`, `style.css`, `app.js` | l'app |
-| `timers.json` | i preset per tutti |
+| `timers.json` | gli allenamenti per tutti |
 | `sw.js` | cache per l'uso offline |
 | `manifest.webmanifest`, `icons/` | icona e installazione |

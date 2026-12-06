@@ -1,13 +1,11 @@
 {
-  "_istruzioni": "Timer di default, visibili a tutti. Modifica questo file, fai commit e push. Campi: nome, emoji, ore, min, sec (bastano quelli che servono), colore in formato #rrggbb.",
-  "timers": [
-    { "nome": "Uovo sodo", "emoji": "🥚", "min": 9, "colore": "#feca57" },
-    { "nome": "Pasta", "emoji": "🍝", "min": 10, "colore": "#ff9f43" },
-    { "nome": "Tè", "emoji": "🍵", "min": 4, "colore": "#1dd1a1" },
-    { "nome": "Pizza in forno", "emoji": "🍕", "min": 12, "colore": "#ff6b6b" },
-    { "nome": "Focus", "emoji": "🧠", "min": 25, "colore": "#7c5cff" },
-    { "nome": "Pausa", "emoji": "☕", "min": 5, "colore": "#48dbfb" },
-    { "nome": "Plank", "emoji": "🏋️", "sec": 60, "colore": "#ff6bcb" },
-    { "nome": "Lavatrice", "emoji": "🧺", "ore": 1, "min": 30, "colore": "#5f8bff" }
+  "_istruzioni": "Allenamenti di default, visibili a tutti. Modifica, fai commit e push. tipo: round o tabata. Tempi in secondi (20) oppure minuti:secondi (\"3:00\"). round = quanti round (lavoro + riposo). Solo per tabata: cicli e riposoCicli. Metti 0 per saltare una fase.",
+  "allenamenti": [
+    { "nome": "Tabata 5/5 × 18", "tipo": "tabata", "preparati": 10, "lavoro": 5, "riposo": 5, "round": 18, "cicli": 1, "riposoCicli": 0, "rinfrescati": 60 },
+    { "nome": "Tabata 15/15 × 6", "tipo": "tabata", "preparati": 10, "lavoro": 15, "riposo": 15, "round": 6, "cicli": 1, "riposoCicli": 0, "rinfrescati": 60 },
+    { "nome": "Tabata 15/10 × 7", "tipo": "tabata", "preparati": 10, "lavoro": 15, "riposo": 10, "round": 7, "cicli": 1, "riposoCicli": 0, "rinfrescati": 60 },
+    { "nome": "Tabata 8/22 × 20", "tipo": "tabata", "preparati": 10, "lavoro": 8, "riposo": 22, "round": 20, "cicli": 1, "riposoCicli": 0, "rinfrescati": 60 },
+    { "nome": "Round 4 min × 1", "tipo": "round", "preparati": 10, "lavoro": "4:00", "riposo": "1:00", "round": 1, "rinfrescati": "1:00" },
+    { "nome": "Round 2 min × 99", "tipo": "round", "preparati": 10, "lavoro": "2:00", "riposo": "1:00", "round": 99, "rinfrescati": "1:00" }
   ]
 }

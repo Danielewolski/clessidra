@@ -1,51 +1,55 @@
 'use strict';
 
 const $ = (s, r = document) => r.querySelector(s);
-const KEY = 'clessidra.v1';
-const COLORS = ['#7c5cff', '#ff6bcb', '#ff6b6b', '#ff9f43', '#feca57', '#1dd1a1', '#48dbfb', '#5f8bff'];
-const EMOJIS = ['⏱️', '🍝', '🥚', '🍵', '☕', '🍕', '🥩', '🏋️', '🧘', '🧠', '📚', '🧺', '🎲', '🔥', '🌙', '🚿'];
-const R = 170, C = 2 * Math.PI * R;       // anello grande
-const MR = 23, MC = 2 * Math.PI * MR;     // anello mini
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const KEY = 'clessidra.v2';
+const R = 170, C = 2 * Math.PI * R;
+
+// Fasi: colore di sfondo e colore del testo sopra
+const PH = {
+  prep: { label: 'Preparati', color: '#f5b400', ink: '#1b1400' },
+  work: { label: 'Lavoro', color: '#12b15a', ink: '#ffffff' },
+  rest: { label: 'Riposo', color: '#e5243b', ink: '#ffffff' },
+  cycleRest: { label: 'Riposo ciclo', color: '#2563eb', ink: '#ffffff' },
+  cool: { label: 'Rinfrescati', color: '#8b5cf6', ink: '#ffffff' },
+};
+
+// Campi dell'editor (tempi in secondi)
+const FIELDS = [
+  { k: 'prep', label: 'Preparati', hint: 'prima di iniziare', ph: 'prep', time: true, min: 0 },
+  { k: 'work', label: 'Lavoro', ph: 'work', time: true, min: 5 },
+  { k: 'rest', label: 'Riposo', ph: 'rest', time: true, min: 0 },
+  { k: 'rounds', label: 'Round', hint: 'lavoro + riposo', time: false, min: 1 },
+  { k: 'cycles', label: 'Cicli', hint: 'ripetizioni dei round', time: false, min: 1, tabata: true },
+  { k: 'cycleRest', label: 'Riposo tra cicli', ph: 'cycleRest', time: true, min: 0, tabata: true },
+  { k: 'cool', label: 'Rinfrescati', hint: 'alla fine di tutto', ph: 'cool', time: true, min: 0 },
+];
+const DEFAULTS = {
+  round: { type: 'round', name: '', prep: 10, work: 180, rest: 60, rounds: 5, cycles: 1, cycleRest: 0, cool: 60 },
+  tabata: { type: 'tabata', name: '', prep: 10, work: 20, rest: 10, rounds: 8, cycles: 2, cycleRest: 60, cool: 60 },
+};
 
 const ICON = {
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.6v12.8a1.1 1.1 0 0 0 1.7.94l10-6.4a1.1 1.1 0 0 0 0-1.88l-10-6.4A1.1 1.1 0 0 0 8 5.6z" fill="currentColor"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4.4" height="14" rx="1.4" fill="currentColor"/><rect x="13.6" y="5" width="4.4" height="14" rx="1.4" fill="currentColor"/></svg>',
-  stop: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linejoin="round"/></svg>',
 };
 
-const S = { presets: [], mine: [], timers: [], focusId: null };
+const S = { presets: [], mine: [], ses: null, watch: { startAt: 0, elapsed: 0, running: false, laps: [] } };
 
 /* ---------- utilità ---------- */
-const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const pad = n => String(n).padStart(2, '0');
-function hms(totalSec) {
-  const h = Math.floor(totalSec / 3600), m = Math.floor(totalSec % 3600 / 60), s = totalSec % 60;
+function hms(sec) {
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
-const fmt = ms => hms(Math.max(0, Math.ceil(ms / 1000)));     // conto alla rovescia
-const fmtUp = ms => hms(Math.max(0, Math.floor(ms / 1000)));  // tempo oltre la scadenza
-const clock = ts => new Date(ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-const byId = id => S.timers.find(t => t.id === id);
+const fmt = ms => hms(Math.max(0, Math.ceil(ms / 1000)));
+const big = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 3600 ? hms(s) : mss(s); };  // 0:13, 12:30
+const mss = s => `${Math.floor(s / 60)}:${pad(s % 60)}`;              // 0:20, 3:00
+const short = s => s < 60 ? `${s}s` : s % 60 ? mss(s) : `${s / 60} min`;  // 20s, 1:30, 3 min
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; }
-
-function shiftHue(hex, deg) {
-  const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
-  let h = 0, s = 0;
-  if (mx !== mn) {
-    const d = mx - mn;
-    s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
-    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    h *= 60;
-  }
-  return `hsl(${Math.round((h + deg + 360) % 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%)`;
-}
-function accent(node, color) {
-  node.style.setProperty('--a1', color);
-  node.style.setProperty('--a2', shiftHue(color, 45));
-}
 
 let toastT;
 function toast(msg) {
@@ -54,67 +58,221 @@ function toast(msg) {
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400);
 }
 
+/* ---------- allenamenti ---------- */
+function toSecs(v) {
+  if (typeof v === 'number') return Math.max(0, Math.round(v));
+  if (typeof v === 'string' && v.trim()) {
+    const parts = v.split(':').map(Number);
+    if (parts.some(isNaN)) return 0;
+    return parts.reduce((a, b) => a * 60 + b, 0);
+  }
+  return 0;
+}
+const toCount = v => clamp(Math.round(+v) || 1, 1, 99);
+function normalize(p) {
+  const type = /tabata/i.test(p.tipo || p.type || '') ? 'tabata' : 'round';
+  const tab = type === 'tabata';
+  return {
+    type,
+    name: String(p.nome || p.name || (tab ? 'Tabata' : 'Round')).slice(0, 28),
+    prep: toSecs(p.preparati ?? p.prep ?? 10),
+    work: Math.max(5, toSecs(p.lavoro ?? p.work ?? 20)),
+    rest: toSecs(p.riposo ?? p.rest ?? 0),
+    rounds: toCount(p.round ?? p.rounds ?? 1),
+    cycles: tab ? toCount(p.cicli ?? p.cycles ?? 1) : 1,
+    cycleRest: tab ? toSecs(p.riposoCicli ?? p.cycleRest ?? 0) : 0,
+    cool: toSecs(p.rinfrescati ?? p.cool ?? 0),
+  };
+}
+// Sequenza delle fasi. Un round = lavoro + riposo. Le fasi da 0 secondi vengono saltate.
+function buildPhases(w) {
+  const P = [];
+  const add = (kind, s, extra = {}) => { if (s > 0) P.push({ kind, dur: s * 1000, ...extra }); };
+  const cycles = w.type === 'tabata' ? w.cycles : 1;
+  add('prep', w.prep);
+  for (let c = 1; c <= cycles; c++) {
+    for (let r = 1; r <= w.rounds; r++) {
+      add('work', w.work, { round: r, cycle: c });
+      add('rest', w.rest, { round: r, cycle: c });
+    }
+    if (c < cycles) add('cycleRest', w.cycleRest, { cycle: c });
+  }
+  add('cool', w.cool);
+  return P;
+}
+const totalSecs = w => buildPhases(w).reduce((a, p) => a + p.dur, 0) / 1000;
+function summary(w) {
+  let s = `<b>${short(w.work)}</b> lavoro · <b>${short(w.rest)}</b> riposo · <b>${w.rounds}</b> round`;
+  if (w.type === 'tabata') s += ` · <b>${w.cycles}</b> ${w.cycles === 1 ? 'ciclo' : 'cicli'}`;
+  return s;
+}
+function phaseBar(box, w) {
+  box.replaceChildren(...buildPhases(w).map(p => {
+    const i = el('i'); i.style.flexGrow = p.dur; i.style.setProperty('--c', PH[p.kind].color); return i;
+  }));
+}
+
 /* ---------- salvataggio locale ---------- */
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY) || '{}');
-    S.mine = Array.isArray(d.mine) ? d.mine : [];
-    S.timers = Array.isArray(d.timers) ? d.timers : [];
-  } catch { /* dati corrotti: si riparte puliti */ }
+    S.mine = Array.isArray(d.mine) ? d.mine.map(normalize) : [];
+    if (d.ses && d.ses.w) S.ses = d.ses;
+    if (d.watch && Array.isArray(d.watch.laps)) S.watch = d.watch;
+  } catch { }
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ mine: S.mine, timers: S.timers })); } catch { }
+  try {
+    const ses = S.ses ? { w: S.ses.w, startAt: S.ses.startAt, elapsed: S.ses.elapsed, status: S.ses.status } : null;
+    localStorage.setItem(KEY, JSON.stringify({ mine: S.mine, ses, watch: S.watch }));
+  } catch { }
 }
 
-/* ---------- suono (Web Audio, nessun file) ---------- */
+/* ---------- suono ---------- */
+// Tre stili, tutti sintetizzati al momento (nessun file audio):
+//  beep     = bip digitali secchi, come i timer da palestra
+//  bell     = campana da boxe (din-din-din a inizio round)
+//  whistle  = fischietto da arbitro
+const STYLES = {
+  beep: { name: 'Beep palestra', ic: '📟', desc: 'Bip secchi e decisi, come i timer da parete' },
+  bell: { name: 'Campana boxe', ic: '🥊', desc: 'Din-din-din a inizio round, din a fine round' },
+  whistle: { name: 'Fischietto', ic: '📣', desc: 'Fischio lungo per il lavoro, due brevi per il riposo' },
+};
 const Sound = {
-  ctx: null, out: null, alarmT: null,
+  ctx: null, out: null, noise: null,
+  style: 'beep', voice: false,
+  loadPrefs() {
+    try {
+      const p = JSON.parse(localStorage.getItem(KEY + '.sound') || '{}');
+      if (STYLES[p.style]) this.style = p.style;
+      this.voice = !!p.voice;
+    } catch { }
+  },
+  savePrefs() { try { localStorage.setItem(KEY + '.sound', JSON.stringify({ style: this.style, voice: this.voice })); } catch { } },
   unlock() {
     // "playback" = suona anche con l'iPhone in modalità silenziosa (Safari 17+)
     try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch { }
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
-      this.ctx = new AC();
-      const comp = this.ctx.createDynamicsCompressor();
-      comp.threshold.value = -12; comp.ratio.value = 4;
-      this.out = this.ctx.createGain(); this.out.gain.value = 1;
-      this.out.connect(comp); comp.connect(this.ctx.destination);
+      const c = this.ctx = new AC();
+      const comp = c.createDynamicsCompressor();
+      comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.15;
+      this.out = c.createGain(); this.out.gain.value = 0.9;
+      this.out.connect(comp); comp.connect(c.destination);
+      // rumore bianco riutilizzabile (colpo del martelletto, soffio del fischietto)
+      const len = c.sampleRate * 1.5, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      this.noise = buf;
     }
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { });
     const b = this.ctx.createBuffer(1, 1, 22050), src = this.ctx.createBufferSource();
     src.buffer = b; src.connect(this.ctx.destination); src.start(0);
+    if (!this.spoke && 'speechSynthesis' in window) {  // sblocca anche la voce
+      this.spoke = true;
+      try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch { }
+    }
   },
   ok() { return !!this.ctx && this.ctx.state === 'running'; },
-  bell(f, t, vol, dur) {
+
+  /* --- mattoncini --- */
+  env(g, t, vol, dur, a = 0.004, r = 0.02) {
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + a);
+    g.gain.setValueAtTime(vol, t + Math.max(a, dur - r));
+    g.gain.linearRampToValueAtTime(0, t + dur);
+  },
+  // Bip digitale: onda quadra filtrata + sinusoide, attacco e stacco netti
+  beep(t, f, dur, vol = 0.55) {
+    const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 3800; lp.Q.value = 0.5;
+    const sq = c.createOscillator(), si = c.createOscillator(), mix = c.createGain();
+    sq.type = 'square'; si.type = 'sine'; sq.frequency.value = si.frequency.value = f;
+    mix.gain.value = 0.35;
+    sq.connect(mix); mix.connect(lp); si.connect(lp); lp.connect(g); g.connect(this.out);
+    this.env(g, t, vol, dur);
+    sq.start(t); si.start(t); sq.stop(t + dur + 0.02); si.stop(t + dur + 0.02);
+  },
+  noiseBurst(t, dur, freq, q, vol) {
+    const c = this.ctx, src = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = this.noise; bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = q;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(bp); bp.connect(g); g.connect(this.out);
+    src.start(t, Math.random()); src.stop(t + dur + 0.02);
+  },
+  // Campana da boxe: parziali inarmonici di una campana di metallo + colpo del martelletto
+  strike(t, vol = 0.5, f0 = 587) {
     const c = this.ctx;
-    // parziali leggermente inarmoniche = timbro di campanella
-    [[1, 1], [2.01, .4], [3.03, .18], [4.2, .08]].forEach(([m, a]) => {
+    const partials = [[1, 1, 2.6], [1.004, .5, 2.6], [2.76, .55, 1.6], [5.40, .35, 1.0], [8.93, .22, .6], [13.34, .14, .35]];
+    partials.forEach(([m, a, decay]) => {
       const o = c.createOscillator(), g = c.createGain();
-      o.type = 'sine'; o.frequency.value = f * m;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(vol * a, t + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur / Math.sqrt(m));
+      o.type = 'sine'; o.frequency.value = f0 * m;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol * a, t + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
       o.connect(g); g.connect(this.out);
-      o.start(t); o.stop(t + dur + 0.05);
+      o.start(t); o.stop(t + decay + 0.05);
     });
+    this.noiseBurst(t, 0.035, 3200, 0.9, vol * 0.5);
   },
-  chime() {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime + 0.03;
-    [880, 1108.7, 1318.5].forEach((f, i) => this.bell(f, t + i * 0.12, 0.5, 0.9));
-    this.bell(1760, t + 0.42, 0.55, 1.3);
+  // Fischietto: tono acuto con il "trillo" della pallina + soffio
+  whistle(t, dur, vol = 0.45) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    const lfo = c.createOscillator(), depth = c.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(2550, t); o.frequency.linearRampToValueAtTime(2900, t + 0.04);
+    lfo.frequency.value = 28; depth.gain.value = 130;
+    lfo.connect(depth); depth.connect(o.frequency);
+    o.connect(g); g.connect(this.out);
+    this.env(g, t, vol, dur, 0.025, 0.05);
+    o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+    // soffio
+    const src = c.createBufferSource(), bp = c.createBiquadFilter(), ng = c.createGain();
+    src.buffer = this.noise; bp.type = 'bandpass'; bp.frequency.value = 2900; bp.Q.value = 6;
+    src.connect(bp); bp.connect(ng); ng.connect(this.out);
+    this.env(ng, t, vol * 0.5, dur, 0.02, 0.05);
+    src.start(t, Math.random() * 0.3); src.stop(t + dur + 0.05);
   },
-  blip() { if (this.ok()) this.bell(1318.5, this.ctx.currentTime + 0.01, 0.22, 0.25); },
-  startAlarm() {
-    if (this.alarmT) return;
-    this.unlock(); this.chime();
-    this.alarmT = setInterval(() => {
-      if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => { });
-      this.chime();
-    }, 1600);
+
+  /* --- suoni per evento, per ogni stile --- */
+  cues: {
+    beep: {
+      tick(S, t) { S.beep(t, 1000, 0.11); },
+      work(S, t) { S.beep(t, 1500, 0.75, 0.6); },
+      rest(S, t) { S.beep(t, 750, 0.22); S.beep(t + 0.3, 750, 0.22); },
+      cool(S, t) { S.beep(t, 750, 0.5); },
+      finish(S, t) { [0, .55, 1.1].forEach(d => S.beep(t + d, 1500, 0.4, 0.6)); S.beep(t + 1.65, 1500, 1.0, 0.6); },
+    },
+    bell: {
+      tick(S, t) { S.noiseBurst(t, 0.06, 1700, 2.5, 1.6); S.beep(t, 1000, 0.07, 0.45); },
+      work(S, t) { [0, .3, .6].forEach(d => S.strike(t + d)); },
+      rest(S, t) { S.strike(t, 0.55); },
+      cool(S, t) { S.strike(t, 0.5); S.strike(t + 0.9, 0.42); },
+      finish(S, t) { for (let i = 0; i < 8; i++) S.strike(t + i * 0.24, 0.42); },
+    },
+    whistle: {
+      tick(S, t) { S.beep(t, 1000, 0.1, 0.45); },
+      work(S, t) { S.whistle(t, 0.8); },
+      rest(S, t) { S.whistle(t, 0.18); S.whistle(t + 0.3, 0.18); },
+      cool(S, t) { S.whistle(t, 0.4); },
+      finish(S, t) { S.whistle(t, 0.2); S.whistle(t + 0.32, 0.2); S.whistle(t + 0.64, 1.0); },
+    },
   },
-  stopAlarm() { clearInterval(this.alarmT); this.alarmT = null; },
+  cue(name, style = this.style) {
+    if (!this.ok()) return;
+    this.cues[style][name](this, this.ctx.currentTime + 0.02);
+  },
+  say(text) {
+    if (!this.voice || !('speechSynthesis' in window)) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'it-IT'; u.rate = 1.05; u.volume = 1;
+      const v = speechSynthesis.getVoices().find(v => /^it/i.test(v.lang));
+      if (v) u.voice = v;
+      setTimeout(() => speechSynthesis.speak(u), 350);  // dopo il segnale, non sopra
+    } catch { }
+  },
 };
 
 /* ---------- schermo sempre acceso ---------- */
@@ -122,7 +280,7 @@ const Wake = {
   s: null, pending: false,
   async sync() {
     if (!('wakeLock' in navigator) || this.pending) return;
-    const need = S.timers.some(t => t.status !== 'paused');
+    const need = (!!S.ses && S.ses.status === 'running') || S.watch.running;
     if (need && !this.s && document.visibilityState === 'visible') {
       this.pending = true;
       try {
@@ -137,185 +295,59 @@ const Wake = {
   },
 };
 
-/* ---------- timer ---------- */
-function remaining(t, now = Date.now()) {
-  return t.status === 'running' ? t.endAt - now : t.status === 'paused' ? t.remaining : 0;
+/* ---------- sessione ---------- */
+// Il tempo si calcola sempre da timestamp: resta preciso anche se iOS sospende la pagina.
+function prepSession(ses) {
+  ses.phases = buildPhases(ses.w);
+  ses.cum = [0];
+  ses.phases.forEach(p => ses.cum.push(ses.cum[ses.cum.length - 1] + p.dur));
+  ses.total = ses.cum[ses.cum.length - 1];
+  return ses;
 }
-function startTimer(def) {
-  const t = {
-    id: uid(), name: def.name || 'Timer', emoji: def.emoji || '⏱️', color: def.color || COLORS[0],
-    duration: def.ms, endAt: Date.now() + def.ms, remaining: def.ms, status: 'running', doneAt: 0,
-  };
-  S.timers.push(t); save(); Wake.sync();
-  return t;
+const elapsed = (now = Date.now()) => S.ses.status === 'running' ? now - S.ses.startAt : S.ses.elapsed;
+function locate(e) {
+  const cum = S.ses.cum;
+  for (let i = 0; i < S.ses.phases.length; i++) if (e < cum[i + 1]) return i;
+  return -1;
 }
-function togglePause(t) {
-  const now = Date.now();
-  if (t.status === 'running') { t.remaining = Math.max(0, t.endAt - now); t.status = 'paused'; }
-  else if (t.status === 'paused') { t.endAt = now + t.remaining; t.status = 'running'; }
+function startSession(w, x, y) {
+  S.ses = prepSession({ w: { ...w }, startAt: Date.now(), elapsed: 0, status: 'running' });
   save(); Wake.sync();
+  openRun(x, y);
 }
-function plusMinute(t) {
-  const now = Date.now();
-  if (t.status === 'running') t.endAt += 60000;
-  else if (t.status === 'paused') t.remaining += 60000;
-  else { t.status = 'running'; t.endAt = now + 60000; t.duration = 60000; t.doneAt = 0; }
-  t.duration = Math.max(t.duration, remaining(t, now));
+function seek(target) {
+  const ses = S.ses, now = Date.now();
+  target = clamp(target, 0, ses.total);
+  if (ses.status === 'running') ses.startAt = now - target; else ses.elapsed = target;
+  RUN.lastBlip = null;
   save();
 }
-function restart(t) {
-  t.status = 'running'; t.endAt = Date.now() + t.duration; t.remaining = t.duration; t.doneAt = 0;
+function togglePause() {
+  const ses = S.ses, now = Date.now();
+  if (ses.status === 'running') { ses.elapsed = now - ses.startAt; ses.status = 'paused'; }
+  else if (ses.status === 'paused') { ses.startAt = now - ses.elapsed; ses.status = 'running'; }
   save(); Wake.sync();
 }
-function removeTimer(t) {
-  S.timers = S.timers.filter(x => x !== t);
+function finishSession() {
+  S.ses.status = 'done'; S.ses.elapsed = S.ses.total;
   save(); Wake.sync();
-}
-const blipped = new Map();
-function checkTimers(now) {
-  let finished = null;
-  for (const t of S.timers) {
-    if (t.status !== 'running') continue;
-    const left = t.endAt - now;
-    if (left <= 0) {
-      t.status = 'done'; t.doneAt = t.endAt; finished = t;
-    } else {
-      const sec = Math.ceil(left / 1000);
-      if (sec <= 3 && blipped.get(t.id) !== sec) { blipped.set(t.id, sec); Sound.blip(); }
-    }
-  }
-  if (finished) {
-    save();
-    renderActive();
-    if (!$('#sheet').hidden) closeSheet();
-    if (S.focusId !== finished.id) openFocus(finished.id);
-    setTimeout(() => burst(finished.color), 60);
-  }
-  if (S.timers.some(t => t.status === 'done')) Sound.startAlarm(); else Sound.stopAlarm();
+  Sound.cue('finish');
+  Sound.say('Allenamento completato');
+  setTimeout(burst, 80);
+  setTimeout(burst, 1400);
 }
 
-/* ---------- home ---------- */
-function normalize(p, i) {
-  const color = p.colore || p.color;
-  return {
-    name: String(p.nome || p.name || 'Timer').slice(0, 30),
-    emoji: p.emoji || '⏱️',
-    color: /^#[0-9a-f]{6}$/i.test(color || '') ? color : COLORS[i % COLORS.length],
-    ms: ((+p.ore || 0) * 3600 + (+p.min || 0) * 60 + (+p.sec || 0)) * 1000,
-  };
-}
-async function loadPresets() {
-  try {
-    const r = await fetch('timers.json', { cache: 'no-cache' });
-    const j = await r.json();
-    S.presets = (Array.isArray(j) ? j : j.timers || []).map(normalize).filter(p => p.ms > 0);
-  } catch { S.presets = []; }
-  renderTiles();
-}
+/* ---------- schermata allenamento ---------- */
+const RUN = { el: $('#run'), closing: null, idx: null, lastBlip: null, status: null, digits: $('#rDigits') };
+$('#arc').style.strokeDasharray = C;
 
-function makeTile(p, i, mineIndex) {
-  const b = el('button', 'tile', '<span class="em"></span><span><span class="nm"></span><span class="du"></span></span>');
-  b.style.setProperty('--c', p.color);
-  b.style.setProperty('--i', i);
-  $('.em', b).textContent = p.emoji;
-  $('.nm', b).textContent = p.name;
-  $('.du', b).textContent = fmt(p.ms);
-  if (mineIndex != null) {
-    const x = el('span', 'x', ICON.x);
-    x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'Elimina');
-    x.addEventListener('click', e => {
-      e.stopPropagation();
-      b.classList.add('bye');
-      setTimeout(() => { S.mine.splice(mineIndex, 1); save(); renderTiles(); }, 380);
-    });
-    b.appendChild(x);
-  }
-  b.addEventListener('click', e => {
-    Sound.unlock();
-    const t = startTimer(p);
-    renderActive();
-    openFocus(t.id, e.clientX, e.clientY);
-  });
-  return b;
-}
-function renderTiles() {
-  $('#presetGrid').replaceChildren(...S.presets.map((p, i) => makeTile(p, i, null)));
-  $('#mineGrid').replaceChildren(...S.mine.map((p, i) => makeTile(p, S.presets.length + i, i)));
-  $('#mineEmpty').hidden = S.mine.length > 0;
-}
-
-const homeRefs = new Map();
-function renderActive() {
-  const list = $('#activeList');
-  homeRefs.clear(); list.replaceChildren();
-  $('#activeSec').hidden = S.timers.length === 0;
-  S.timers.forEach((t, i) => {
-    const card = el('div', 'acard',
-      `<svg class="mini" viewBox="0 0 56 56"><circle cx="28" cy="28" r="${MR}" class="mt"/><circle cx="28" cy="28" r="${MR}" class="ma" transform="rotate(-90 28 28)" stroke-dasharray="${MC}"/></svg>
-       <div class="info"><div class="n"></div><div class="t"></div></div>
-       <button class="pp"></button><button class="rm" aria-label="Elimina">${ICON.x}</button>`);
-    card.style.setProperty('--c', t.color);
-    card.style.setProperty('--i', i);
-    $('.n', card).textContent = `${t.emoji} ${t.name}`;
-    card.addEventListener('click', e => {
-      if (e.target.closest('button')) return;
-      openFocus(t.id, e.clientX, e.clientY);
-    });
-    $('.pp', card).addEventListener('click', () => {
-      if (t.status === 'done') { removeTimer(t); renderActive(); }
-      else { togglePause(t); }
-    });
-    $('.rm', card).addEventListener('click', () => { removeTimer(t); renderActive(); });
-    homeRefs.set(t.id, { card, txt: $('.t', card), arc: $('.ma', card), pp: $('.pp', card), str: '', status: '' });
-    list.appendChild(card);
-  });
-}
-function updateHome(now) {
-  for (const [id, r] of homeRefs) {
-    const t = byId(id);
-    if (!t) continue;
-    const rem = remaining(t, now), done = t.status === 'done';
-    const str = done ? '+' + fmtUp(now - t.doneAt) : fmt(rem);
-    if (str !== r.str) { r.txt.textContent = str; r.str = str; }
-    const p = done ? 1 : clamp(rem / t.duration, 0, 1);
-    r.arc.style.strokeDashoffset = MC * (1 - p);
-    if (t.status !== r.status) {
-      r.card.classList.toggle('done', done);
-      r.card.classList.toggle('paused', t.status === 'paused');
-      r.pp.innerHTML = done ? ICON.stop : t.status === 'running' ? ICON.pause : ICON.play;
-      r.status = t.status;
-    }
-  }
-}
-
-/* ---------- vista a schermo intero ---------- */
-const F = {
-  el: $('#focus'), arc: $('#arc'), head: $('#head'), digits: $('#fDigits'), sub: $('#fSub'),
-  play: $('#fPlay'), ticks: [], lastTicks: -1, lastSec: null, lastStatus: null, closing: null,
-};
-(function buildTicks() {
-  const g = $('#ticks'), NS = 'http://www.w3.org/2000/svg';
-  for (let i = 0; i < 60; i++) {
-    const a = i / 60 * Math.PI * 2 - Math.PI / 2, big = i % 5 === 0;
-    const r1 = big ? 184 : 188, r2 = 196;
-    const l = document.createElementNS(NS, 'line');
-    l.setAttribute('x1', 200 + r1 * Math.cos(a)); l.setAttribute('y1', 200 + r1 * Math.sin(a));
-    l.setAttribute('x2', 200 + r2 * Math.cos(a)); l.setAttribute('y2', 200 + r2 * Math.sin(a));
-    l.setAttribute('class', 'tick' + (big ? ' big' : ''));
-    l.style.setProperty('--i', i);
-    g.appendChild(l); F.ticks.push(l);
-  }
-  F.arc.style.strokeDasharray = C;
-})();
-
-// Cifre che "rotolano" quando cambiano
 function setDigits(box, str) {
   if (box._s === str) return;
   const prev = box._s || '';
   if (prev.length !== str.length) {
     box.replaceChildren();
     for (const ch of str) {
-      const slot = el('span', 'd' + (ch === ':' ? ' c' : ch === '+' ? ' p' : ''));
+      const slot = el('span', 'd' + (ch === ':' ? ' c' : ''));
       const inner = el('span'); inner.textContent = ch;
       slot.appendChild(inner); box.appendChild(slot);
     }
@@ -325,155 +357,364 @@ function setDigits(box, str) {
       const slot = box.children[i];
       slot.querySelectorAll('.out').forEach(n => n.remove());
       const old = slot.lastElementChild;
-      if (old) { old.className = 'out'; setTimeout(() => old.remove(), 420); }
+      if (old) { old.className = 'out'; setTimeout(() => old.remove(), 380); }
       const n = el('span', 'in'); n.textContent = ch;
       slot.appendChild(n);
     });
   }
   box._s = str;
+  box.classList.toggle('long', str.length > 5);
+  box.classList.toggle('short', str.length <= 4);
 }
 
 function reveal(node, x, y, open) {
   const rad = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
   return node.animate(
     [{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${rad}px at ${x}px ${y}px)` }],
-    { duration: open ? 750 : 520, easing: 'cubic-bezier(.75,0,.2,1)', direction: open ? 'normal' : 'reverse', fill: open ? 'none' : 'forwards' },
+    { duration: open ? 750 : 500, easing: 'cubic-bezier(.75,0,.2,1)', direction: open ? 'normal' : 'reverse', fill: open ? 'none' : 'forwards' },
   );
 }
 
-function openFocus(id, x = innerWidth / 2, y = innerHeight / 2) {
-  const t = byId(id);
-  if (!t) return;
-  const wasOpen = !F.el.hidden && !F.closing;
-  if (F.closing) { F.closing.cancel(); F.closing = null; }
-  S.focusId = id;
-  accent(F.el, t.color);
-  $('#fName').textContent = t.name;
-  $('#fEmoji').textContent = t.emoji;
-  F.lastTicks = -1; F.lastStatus = null; F.lastSec = null; F.digits._s = null;
-  F.el.hidden = false;
-  document.body.classList.add('focusing');
-  updateFocus(Date.now());
-  if (!wasOpen) {
-    reveal(F.el, x, y, true);
-    F.el.classList.remove('enter'); void F.el.offsetWidth; F.el.classList.add('enter');
-  }
+// Nuovo colore che si espande a cerchio dal centro dell'anello
+function wipeTo(color, instant) {
+  const box = $('#wipes');
+  const layer = el('div'); layer.style.setProperty('--c', color);
+  box.appendChild(layer);
+  if (instant) { [...box.children].slice(0, -1).forEach(n => n.remove()); return; }
+  const rc = $('.ring-wrap').getBoundingClientRect();
+  const x = rc.left + rc.width / 2, y = rc.top + rc.height / 2;
+  const rad = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  layer.animate([{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${rad}px at ${x}px ${y}px)` }],
+    { duration: 650, easing: 'cubic-bezier(.65,0,.25,1)' })
+    .finished.then(() => { while (box.children.length > 1 && box.firstElementChild !== layer) box.firstElementChild.remove(); }).catch(() => { });
 }
-function closeFocus() {
-  if (F.el.hidden || F.closing) return;
-  const b = $('#fBack').getBoundingClientRect();
-  S.focusId = null;
-  renderActive();
-  const a = reveal(F.el, b.left + b.width / 2, b.top + b.height / 2, false);
-  F.closing = a;
+
+function openRun(x = innerWidth / 2, y = innerHeight / 2) {
+  const ses = S.ses;
+  if (RUN.closing) { RUN.closing.cancel(); RUN.closing = null; }
+  RUN.idx = null; RUN.lastBlip = null; RUN.status = null; RUN.digits._s = null;
+  $('#rName').textContent = ses.w.name;
+  $('#progSegs').replaceChildren(...ses.phases.map(p => { const i = el('i'); i.style.flexGrow = p.dur; i.style.setProperty('--c', PH[p.kind].color); return i; }));
+  $('#confirm').hidden = true;
+  RUN.el.classList.remove('done');
+  RUN.el.hidden = false;
+  document.body.classList.add('running');
+  updateRun(Date.now());
+  reveal(RUN.el, x, y, true);
+  RUN.el.classList.remove('enter'); void RUN.el.offsetWidth; RUN.el.classList.add('enter');
+}
+function closeRun() {
+  S.ses = null; save(); Wake.sync();
+  const b = $('#rClose').getBoundingClientRect();
+  document.querySelector('meta[name="theme-color"]').content = '#07070c';
+  const a = reveal(RUN.el, b.left + b.width / 2, b.top + b.height / 2, false);
+  RUN.closing = a;
   a.finished.then(() => {
-    if (F.closing !== a) return;
-    F.el.hidden = true; F.closing = null; a.cancel();
-    document.body.classList.remove('focusing');
+    if (RUN.closing !== a) return;  // è partito un altro allenamento nel frattempo
+    RUN.closing = null; RUN.el.hidden = true; a.cancel();
+    document.body.classList.remove('running');
   }).catch(() => { });
 }
 
-function updateFocus(now) {
-  const t = byId(S.focusId);
-  if (!t) { closeFocus(); return; }
-  const rem = remaining(t, now), done = t.status === 'done';
-  const p = done ? 1 : clamp(rem / t.duration, 0, 1);
+function onPhase(idx, first) {
+  const ses = S.ses, p = ses.phases[idx], ph = PH[p.kind];
+  RUN.el.style.setProperty('--ph', ph.color);
+  RUN.el.style.setProperty('--ink', ph.ink);
+  document.querySelector('meta[name="theme-color"]').content = ph.color;
+  wipeTo(ph.color, first);
+  const label = $('#rLabel');
+  label.textContent = ph.label;
+  if (!first) label.animate([{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 500, easing: 'cubic-bezier(.2,.9,.2,1.3)' });
 
-  F.arc.style.strokeDashoffset = C * (1 - p);
-  const a = (p * 360 - 90) * Math.PI / 180;
-  F.head.setAttribute('cx', 200 + R * Math.cos(a));
-  F.head.setAttribute('cy', 200 + R * Math.sin(a));
-  const n = Math.ceil(p * 60);
-  if (n !== F.lastTicks) { F.ticks.forEach((l, i) => l.classList.toggle('on', i < n)); F.lastTicks = n; }
+  // Round e ciclo
+  const tab = ses.w.type === 'tabata';
+  let count = '';
+  if (p.round) count = `Round ${p.round}/${ses.w.rounds}` + (tab ? `<small>Ciclo ${p.cycle}/${ses.w.cycles}</small>` : '');
+  else if (p.kind === 'cycleRest') count = `Ciclo ${p.cycle}/${ses.w.cycles} finito`;
+  else if (p.kind === 'prep') count = 'Si parte!';
+  else if (p.kind === 'cool') count = 'Ben fatto 💪';
+  $('#rCount').innerHTML = count;
 
-  const str = done ? '+' + fmtUp(now - t.doneAt) : fmt(rem);
-  setDigits(F.digits, str);
-  F.digits.classList.toggle('long', str.length > 6);
+  const nx = ses.phases[idx + 1];
+  $('#rNext').textContent = nx ? `${PH[nx.kind].label} ${short(nx.dur / 1000)}` : 'Fine 🎉';
+  $$('#progSegs i').forEach((s, i) => { s.classList.toggle('past', i < idx); s.classList.toggle('cur', i === idx); });
 
-  if (t.status !== F.lastStatus) {
-    F.el.classList.toggle('done', done);
-    F.el.classList.toggle('paused', t.status === 'paused');
-    F.play.innerHTML = t.status === 'running' ? ICON.pause : ICON.play;
-    F.play.setAttribute('aria-label', t.status === 'running' ? 'Pausa' : 'Riprendi');
-    F.lastStatus = t.status;
+  if (ses.status === 'running') {
+    if (!first || p.kind === 'work') {
+      if (p.kind === 'work') Sound.cue('work');
+      else if (p.kind === 'cool') Sound.cue('cool');
+      else if (p.kind !== 'prep') Sound.cue('rest');
+    }
+    Sound.say(p.kind === 'cycleRest' ? 'Riposo' : ph.label);
   }
-  const final = t.status === 'running' && rem <= 10000;
-  F.el.classList.toggle('final', final);
-  const sec = Math.ceil(rem / 1000);
-  if (final && F.lastSec !== null && sec !== F.lastSec) {
-    F.digits.animate([{ transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)' });
-  }
-  F.lastSec = sec;
+}
 
-  const sub = done ? 'Tempo scaduto' : t.status === 'paused' ? 'In pausa' : 'Fine alle ' + clock(t.endAt);
-  if (F.sub.textContent !== sub) F.sub.textContent = sub;
+function showDone() {
+  const ses = S.ses;
+  RUN.el.classList.add('done');
+  RUN.el.style.setProperty('--ink', '#fff');
+  RUN.el.style.setProperty('--ph', '#7c5cff');
+  wipeTo('#7c5cff', RUN.idx === null);
+  document.querySelector('meta[name="theme-color"]').content = '#7c5cff';
+  $('#rLabel').textContent = 'Completato';
+  $('#rLabel').animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 700, easing: 'cubic-bezier(.2,.9,.2,1.4)' });
+  setDigits(RUN.digits, big(ses.total));
+  const rounds = ses.w.rounds * (ses.w.type === 'tabata' ? ses.w.cycles : 1);
+  $('#rCount').innerHTML = `Tempo totale<small>${rounds} round fatti 🎉</small>`;
+  $('#arc').style.strokeDashoffset = 0;
+}
+
+function updateRun(now) {
+  const ses = S.ses;
+  let e = elapsed(now);
+  if (ses.status === 'running' && e >= ses.total) { finishSession(); e = ses.total; }
+
+  if (ses.status !== RUN.status) {
+    RUN.el.classList.toggle('paused', ses.status === 'paused');
+    $('#rPlay').innerHTML = ses.status === 'running' ? ICON.pause : ICON.play;
+    $('#rPlay').setAttribute('aria-label', ses.status === 'running' ? 'Pausa' : 'Riprendi');
+    if (ses.status === 'done') showDone();
+    RUN.status = ses.status;
+  }
+  if (ses.status === 'done') return;
+
+  const idx = locate(e);
+  if (idx < 0) return;
+  if (idx !== RUN.idx) { onPhase(idx, RUN.idx === null); RUN.idx = idx; }
+
+  const p = ses.phases[idx];
+  const left = p.dur - (e - ses.cum[idx]);
+  setDigits(RUN.digits, big(left));
+  const frac = clamp(left / p.dur, 0, 1);
+  $('#arc').style.strokeDashoffset = C * (1 - frac);
+  const a = (frac * 360 - 90) * Math.PI / 180;
+  $('#head').setAttribute('cx', 200 + R * Math.cos(a));
+  $('#head').setAttribute('cy', 200 + R * Math.sin(a));
+  $('#progFill').style.width = (e / ses.total * 100) + '%';
+  const leftTot = fmt(ses.total - e);
+  if ($('#rLeft').textContent !== leftTot) $('#rLeft').textContent = leftTot;
+
+  // Ultimi 3 secondi di ogni fase: bip, cifre che pulsano, lampo
+  const sec = Math.ceil(left / 1000);
+  const key = idx + ':' + sec;
+  if (ses.status === 'running' && sec <= 3 && sec >= 1 && RUN.lastBlip !== key) {
+    Sound.cue('tick');
+    RUN.digits.animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    $('.flash').animate([{ opacity: .35 }, { opacity: 0 }], { duration: 500, easing: 'ease-out' });
+    RUN.lastBlip = key;
+  }
   $('#wakeDot').classList.toggle('on', !!Wake.s);
 }
 
-function focused() { return byId(S.focusId); }
-function stopFocused() {
-  const t = focused();
-  if (t) removeTimer(t);
-  const other = S.timers.find(x => x.status === 'done');
-  if (other) openFocus(other.id); else closeFocus();
-}
-
-// Esplosione di particelle quando il timer finisce
-function burst(color) {
+// Coriandoli a fine allenamento
+function burst() {
+  if (RUN.el.hidden) return;
   const cv = $('#burst');
-  if (F.el.hidden) return;
   const dpr = devicePixelRatio || 1, W = innerWidth, H = innerHeight;
   cv.width = W * dpr; cv.height = H * dpr;
   const ctx = cv.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const rc = $('.ring-wrap').getBoundingClientRect();
   const cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2, rad = rc.width * 0.42;
-  const cols = [color, shiftHue(color, 45), shiftHue(color, -30), '#ffffff'];
-  const ps = Array.from({ length: 160 }, () => {
-    const ang = Math.random() * Math.PI * 2, v = 3 + Math.random() * 10;
+  const cols = Object.values(PH).map(p => p.color).concat('#ffffff', '#ffffff');
+  const ps = Array.from({ length: 180 }, () => {
+    const ang = Math.random() * Math.PI * 2, v = 3 + Math.random() * 11;
     return { x: cx + Math.cos(ang) * rad, y: cy + Math.sin(ang) * rad, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v,
-      r: 1.5 + Math.random() * 3.5, c: cols[Math.random() * cols.length | 0], life: 1, decay: .008 + Math.random() * .012 };
+      w: 4 + Math.random() * 6, h: 3 + Math.random() * 4, rot: Math.random() * 6, vr: (Math.random() - .5) * .4,
+      c: cols[Math.random() * cols.length | 0], life: 1, decay: .006 + Math.random() * .01 };
   });
   (function step() {
     ctx.clearRect(0, 0, W, H);
     let alive = 0;
     for (const p of ps) {
       if (p.life <= 0) continue;
-      p.vx *= .975; p.vy = p.vy * .975 + .12; p.x += p.vx; p.y += p.vy; p.life -= p.decay;
+      p.vx *= .975; p.vy = p.vy * .975 + .14; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life -= p.decay;
       if (p.life <= 0) continue;
       alive++;
-      ctx.globalAlpha = p.life; ctx.fillStyle = p.c;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (.4 + p.life * .6), 0, 6.283); ctx.fill();
+      ctx.save(); ctx.globalAlpha = Math.min(1, p.life * 1.5); ctx.fillStyle = p.c;
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
     }
     if (alive) requestAnimationFrame(step); else ctx.clearRect(0, 0, W, H);
   })();
 }
 
-/* ---------- pannello nuovo timer ---------- */
-const K = { buf: '', color: COLORS[0], emoji: EMOJIS[0] };
-const kSecs = () => { const b = K.buf.padStart(6, '0'); return +b.slice(0, 2) * 3600 + +b.slice(2, 4) * 60 + +b.slice(4, 6); };
-function kFromSecs(s) {
-  s = Math.min(s, 99 * 3600 + 59 * 60 + 59);
-  K.buf = (pad(Math.floor(s / 3600)) + pad(Math.floor(s % 3600 / 60)) + pad(s % 60)).replace(/^0+/, '');
+/* ---------- cronometro ---------- */
+const WT = { el: $('#watch'), closing: null, state: null, lapsN: -1 };
+$('#wArc').style.strokeDasharray = C;
+const wElapsed = (now = Date.now()) => S.watch.running ? now - S.watch.startAt : S.watch.elapsed;
+const upSecs = ms => { const s = Math.floor(ms / 1000); return s >= 3600 ? hms(s) : mss(s); };
+const upCs = ms => '.' + pad(Math.floor(ms % 1000 / 10));
+function wToggle() {
+  const w = S.watch, now = Date.now();
+  if (w.running) { w.elapsed = now - w.startAt; w.running = false; }
+  else { w.startAt = now - w.elapsed; w.running = true; }
+  save(); Wake.sync();
+}
+function wReset() { S.watch = { startAt: 0, elapsed: 0, running: false, laps: [] }; save(); renderLaps(); }
+function wLap() { S.watch.laps.push(wElapsed()); save(); renderLaps(); }
+function renderLaps() {
+  const laps = S.watch.laps, box = $('#laps');
+  const splits = laps.map((t, i) => t - (i ? laps[i - 1] : 0));
+  const best = Math.min(...splits), worst = Math.max(...splits);
+  const rows = splits.map((sp, i) => {
+    const r = el('div', 'lap' + (splits.length >= 3 && sp === best ? ' best' : splits.length >= 3 && sp === worst ? ' worst' : ''),
+      `<span class="ln">Giro ${i + 1}</span><span class="ls">${upSecs(sp)}${upCs(sp)}</span><span class="lt">${upSecs(laps[i])}${upCs(laps[i])}</span>`);
+    return r;
+  }).reverse();
+  if (laps.length) rows.unshift(el('div', 'lap live', `<span class="ln">Giro ${laps.length + 1}</span><span class="ls"></span><span class="lt"></span>`));
+  box.replaceChildren(...rows);
+  WT.lapsN = laps.length;
+}
+function openWatch(x = innerWidth / 2, y = innerHeight / 2) {
+  if (WT.closing) { WT.closing.cancel(); WT.closing = null; }
+  WT.state = null; $('#wDigits')._s = null;
+  renderLaps();
+  WT.el.hidden = false;
+  document.body.classList.add('running');
+  document.querySelector('meta[name="theme-color"]').content = '#0891b2';
+  updateWatch(Date.now());
+  reveal(WT.el, x, y, true);
+  WT.el.classList.remove('enter'); void WT.el.offsetWidth; WT.el.classList.add('enter');
+}
+function closeWatch() {
+  const b = $('#wClose').getBoundingClientRect();
+  document.querySelector('meta[name="theme-color"]').content = '#07070c';
+  const a = reveal(WT.el, b.left + b.width / 2, b.top + b.height / 2, false);
+  WT.closing = a;
+  a.finished.then(() => {
+    if (WT.closing !== a) return;
+    WT.closing = null; WT.el.hidden = true; a.cancel();
+    document.body.classList.remove('running');
+  }).catch(() => { });
+}
+function updateWatch(now) {
+  const w = S.watch, e = wElapsed(now);
+  setDigits($('#wDigits'), upSecs(e));
+  $('#wCs').textContent = upCs(e);
+  const frac = (e % 60000) / 60000;
+  $('#wArc').style.strokeDashoffset = C * (1 - frac);
+  const a = (frac * 360 - 90) * Math.PI / 180;
+  $('#wHead').setAttribute('cx', 200 + R * Math.cos(a));
+  $('#wHead').setAttribute('cy', 200 + R * Math.sin(a));
+  const state = w.running ? 'run' : e > 0 ? 'pause' : 'idle';
+  if (state !== WT.state) {
+    WT.el.classList.toggle('paused', state === 'pause');
+    WT.el.classList.toggle('idle', state === 'idle');
+    $('#wLabel').textContent = state === 'run' ? 'Via!' : state === 'pause' ? 'In pausa' : 'Pronto';
+    $('#wPlay').innerHTML = w.running ? ICON.pause : ICON.play;
+    $('#wPlay').setAttribute('aria-label', w.running ? 'Pausa' : 'Avvia');
+    $('#wReset').disabled = state !== 'pause';
+    $('#wLap').disabled = state !== 'run';
+    if (WT.state !== null) $('#wLabel').animate([{ transform: 'scale(1.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.2,.9,.2,1.3)' });
+    WT.state = state;
+  }
+  const live = $('#laps .lap.live');
+  if (live) {
+    const sp = e - w.laps[w.laps.length - 1];
+    live.children[1].textContent = upSecs(sp) + upCs(sp);
+    live.children[2].textContent = upSecs(e) + upCs(e);
+  }
+  $('.wake-w').classList.toggle('on', !!Wake.s);
+}
+function updateHeroWatch() {
+  const e = wElapsed(), card = $('#heroWatch');
+  const live = e > 0;
+  card.classList.toggle('live', live);
+  $('#heroWatchSub').textContent = live ? `${S.watch.running ? 'In corso' : 'In pausa'} · ${upSecs(e)}` : 'Tempo libero, con i giri';
+}
+
+/* ---------- home ---------- */
+async function loadPresets() {
+  try {
+    const r = await fetch('timers.json', { cache: 'no-cache' });
+    const j = await r.json();
+    S.presets = (Array.isArray(j) ? j : j.allenamenti || []).map(normalize);
+  } catch { S.presets = []; }
+  renderLists();
+}
+function makeCard(w, i, mineIndex) {
+  const b = el('button', 'wcard',
+    `<div class="w-top"><span class="badge ${w.type}">${w.type === 'tabata' ? 'TABATA' : 'ROUND'}</span><span class="w-tot"></span></div>
+     <div class="w-name"></div><div class="w-sum">${summary(w)}</div><div class="pbar"></div>
+     <div class="w-act"><span class="ed" role="button" aria-label="Modifica">${ICON.edit}</span>${mineIndex != null ? `<span class="x" role="button" aria-label="Elimina">${ICON.x}</span>` : ''}</div>`);
+  b.style.setProperty('--i', i);
+  $('.w-name', b).textContent = w.name;
+  $('.w-tot', b).textContent = '⏱ ' + hms(totalSecs(w));
+  phaseBar($('.pbar', b), w);
+  $('.ed', b).addEventListener('click', e => { e.stopPropagation(); openSheet(w, mineIndex); });
+  const x = $('.x', b);
+  if (x) x.addEventListener('click', e => {
+    e.stopPropagation();
+    b.classList.add('bye');
+    setTimeout(() => { S.mine.splice(mineIndex, 1); save(); renderLists(); }, 340);
+  });
+  b.addEventListener('click', e => { Sound.unlock(); startSession(w, e.clientX, e.clientY); });
+  return b;
+}
+function renderLists() {
+  $('#presetList').replaceChildren(...S.presets.map((w, i) => makeCard(w, i, null)));
+  $('#mineList').replaceChildren(...S.mine.map((w, i) => makeCard(w, S.presets.length + i, i)));
+  $('#mineEmpty').hidden = S.mine.length > 0;
+}
+
+/* ---------- editor ---------- */
+const K = { w: null, editIndex: null };
+function stepFor(v, dir) {
+  const ref = dir > 0 ? v : v - 1;
+  return ref < 60 ? 5 : ref < 300 ? 15 : 30;
+}
+function bump(f, dir) {
+  const v = K.w[f.k];
+  const max = f.time ? 99 * 60 + 55 : 99;
+  K.w[f.k] = clamp(f.time ? v + dir * stepFor(v, dir) : v + dir, f.min, max);
+  renderK();
+}
+function renderFields() {
+  const tab = K.w.type === 'tabata';
+  $('#fields').replaceChildren(...FIELDS.filter(f => !f.tabata || tab).map((f, i) => {
+    const row = el('div', 'frow',
+      `<div class="fl">${f.label}${f.hint ? `<small>${f.hint}</small>` : ''}</div>
+       <div class="step"><button data-d="-1" aria-label="Meno">−</button><output></output><button data-d="1" aria-label="Più">+</button></div>`);
+    row.dataset.k = f.k;
+    row.style.animationDelay = (i * 30) + 'ms';
+    if (f.ph) row.style.setProperty('--c', PH[f.ph].color);
+    $$('.step button', row).forEach(btn => holdRepeat(btn, () => bump(f, +btn.dataset.d)));
+    return row;
+  }));
+}
+// Tieni premuto per scorrere veloce
+function holdRepeat(btn, fn) {
+  let t1, t2;
+  const stop = () => { clearTimeout(t1); clearInterval(t2); };
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault(); fn();
+    t1 = setTimeout(() => { t2 = setInterval(fn, 90); }, 420);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
 }
 function renderK() {
-  const b = K.buf.padStart(6, '0'), typed = K.buf.length;
-  $('#kDisplay').querySelectorAll('span').forEach((sp, g) => {
-    sp.innerHTML = [0, 1].map(j => { const i = g * 2 + j; return `<i class="${i >= 6 - typed ? '' : 'dim'}">${b[i]}</i>`; }).join('');
+  const w = K.w, tab = w.type === 'tabata';
+  $('#typeSeg').classList.toggle('tabata', tab);
+  $('#sheet').classList.toggle('tabata', tab);
+  $$('#typeSeg button').forEach(b => b.classList.toggle('sel', b.dataset.type === w.type));
+  $$('#fields .frow').forEach(row => {
+    const f = FIELDS.find(x => x.k === row.dataset.k);
+    $('output', row).textContent = f.time ? mss(w[f.k]) : w[f.k];
   });
-  const ok = kSecs() > 0;
-  $('#kStart').disabled = !ok; $('#kSave').disabled = !ok;
-  $('#sheet').style.setProperty('--kc', K.color);
-  document.querySelectorAll('.sw').forEach(s => s.classList.toggle('sel', s.dataset.c === K.color));
-  document.querySelectorAll('.em-b').forEach(s => s.classList.toggle('sel', s.textContent === K.emoji));
+  phaseBar($('#kBar'), w);
+  $('#kTotal').textContent = hms(totalSecs(w));
+  $('#kSave').textContent = K.editIndex != null ? 'Aggiorna' : 'Salva nei miei';
 }
-function kDef() {
-  const secs = kSecs();
-  return { name: $('#kName').value.trim() || `Timer ${hms(secs)}`, emoji: K.emoji, color: K.color, ms: secs * 1000 };
+function kWorkout() {
+  const w = { ...K.w };
+  w.name = $('#kName').value.trim() || (w.type === 'tabata' ? 'Tabata' : 'Round') + ` ${short(w.work)}/${short(w.rest)}`;
+  if (w.type !== 'tabata') { w.cycles = 1; w.cycleRest = 0; }
+  return w;
 }
-function openSheet() {
-  K.buf = ''; $('#kName').value = '';
-  renderK();
+function openSheet(base, editIndex = null) {
+  K.w = { ...base }; K.editIndex = editIndex;
+  $('#kName').value = base.name || '';
+  renderFields(); renderK();
   $('#sheetBg').hidden = false; $('#sheet').hidden = false; $('#sheet').scrollTop = 0;
   requestAnimationFrame(() => requestAnimationFrame(() => {
     $('#sheetBg').classList.add('show'); $('#sheet').classList.add('show');
@@ -487,78 +728,119 @@ function closeSheet() {
   }, 500);
 }
 function setupSheet() {
-  $('#kColors').replaceChildren(...COLORS.map(c => {
-    const b = el('button', 'sw'); b.dataset.c = c; b.style.setProperty('--c', c); b.setAttribute('aria-label', 'Colore ' + c);
-    b.addEventListener('click', () => { K.color = c; renderK(); });
-    return b;
+  $$('#typeSeg button').forEach(b => b.addEventListener('click', () => {
+    if (K.w.type === b.dataset.type) return;
+    K.w.type = b.dataset.type;
+    if (K.w.type === 'tabata' && K.w.cycles < 1) K.w.cycles = 1;
+    renderFields(); renderK();
   }));
-  $('#kEmojis').replaceChildren(...EMOJIS.map(em => {
-    const b = el('button', 'em-b'); b.textContent = em;
-    b.addEventListener('click', () => { K.emoji = em; renderK(); });
-    return b;
-  }));
-  $('#keypad').addEventListener('click', e => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    if (b.hasAttribute('data-del')) K.buf = K.buf.slice(0, -1);
-    else for (const d of b.textContent) { if (K.buf.length < 6 && !(K.buf === '' && d === '0')) K.buf += d; }
-    renderK();
-  });
-  document.querySelectorAll('.chips button').forEach(b =>
-    b.addEventListener('click', () => { kFromSecs(kSecs() + +b.dataset.add); renderK(); }));
   $('#kStart').addEventListener('click', () => {
-    const def = kDef();
+    const w = kWorkout();
     closeSheet();
-    const t = startTimer(def);
-    renderActive();
-    openFocus(t.id);
+    Sound.unlock();
+    startSession(w);
   });
   $('#kSave').addEventListener('click', () => {
-    S.mine.push(kDef()); save(); renderTiles(); closeSheet();
-    toast('Salvato nei tuoi timer');
+    const w = kWorkout();
+    if (K.editIndex != null) S.mine[K.editIndex] = w; else S.mine.push(w);
+    save(); renderLists(); closeSheet();
+    toast(K.editIndex != null ? 'Allenamento aggiornato' : 'Salvato nei tuoi allenamenti');
   });
   $('#sheetBg').addEventListener('click', closeSheet);
 }
 
+/* ---------- scelta del suono ---------- */
+// Anteprima: 3-2-1, inizio lavoro, poi inizio riposo
+function previewStyle(style) {
+  if (!Sound.ok()) return;
+  const t = 0.05;
+  [0, 1, 2].forEach(i => setTimeout(() => Sound.cue('tick', style), (t + i * 0.55) * 1000));
+  setTimeout(() => Sound.cue('work', style), (t + 1.65) * 1000);
+  setTimeout(() => Sound.cue('rest', style), (t + 3.4) * 1000);
+}
+function renderSoundSheet() {
+  $('#sndList').replaceChildren(...Object.entries(STYLES).map(([k, s]) => {
+    const b = el('button', 'snd' + (k === Sound.style ? ' sel' : ''),
+      `<span class="snd-ic">${s.ic}</span><span class="snd-tx"><b>${s.name}</b><small>${s.desc}</small></span><span class="snd-play">▶</span>`);
+    b.addEventListener('click', () => {
+      Sound.style = k; Sound.savePrefs(); renderSoundSheet();
+      previewStyle(k);
+    });
+    return b;
+  }));
+  $('#sndVoice').classList.toggle('on', Sound.voice);
+  $('#sndVoice').setAttribute('aria-checked', Sound.voice);
+}
+function openSoundSheet() {
+  renderSoundSheet();
+  $('#sndBg').hidden = false; $('#sndSheet').hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    $('#sndBg').classList.add('show'); $('#sndSheet').classList.add('show');
+  }));
+}
+function closeSoundSheet() {
+  $('#sndBg').classList.remove('show'); $('#sndSheet').classList.remove('show');
+  setTimeout(() => {
+    if (!$('#sndSheet').classList.contains('show')) { $('#sndBg').hidden = true; $('#sndSheet').hidden = true; }
+  }, 500);
+}
+
 /* ---------- ciclo principale ---------- */
 function frame() {
-  const now = Date.now();
-  checkTimers(now);
-  if (!F.el.hidden && S.focusId) updateFocus(now);
-  else updateHome(now);
+  if (S.ses && !RUN.el.hidden) updateRun(Date.now());
+  else if (!WT.el.hidden && !WT.closing) updateWatch(Date.now());
   requestAnimationFrame(frame);
 }
 
 /* ---------- avvio ---------- */
 function boot() {
   load();
-  renderTiles();
-  renderActive();
+  Sound.loadPrefs();
+  renderLists();
   setupSheet();
   loadPresets();
 
-  $('#fab').addEventListener('click', openSheet);
-  $('#soundBtn').addEventListener('click', () => {
-    Sound.unlock();
-    setTimeout(() => Sound.chime(), 60);
-    toast('🔔 Così suonerà. Non lo senti? Alza il volume.');
+  $$('[data-new]').forEach(b => b.addEventListener('click', () => openSheet(DEFAULTS[b.dataset.new])));
+  $('#soundBtn').addEventListener('click', () => { Sound.unlock(); openSoundSheet(); });
+  $('#sndBg').addEventListener('click', closeSoundSheet);
+  $('#sndDone').addEventListener('click', closeSoundSheet);
+  $('#sndVoice').addEventListener('click', () => {
+    Sound.voice = !Sound.voice; Sound.savePrefs(); renderSoundSheet();
+    if (Sound.voice) Sound.say('Lavoro');
   });
-  $('#unlockBanner').addEventListener('click', () => { Sound.unlock(); });
+  $('#unlockBanner').addEventListener('click', () => Sound.unlock());
 
-  $('#fBack').addEventListener('click', closeFocus);
-  $('#fPlay').addEventListener('click', () => { const t = focused(); if (t) togglePause(t); });
-  $('#fPlus').addEventListener('click', () => { const t = focused(); if (t) { plusMinute(t); toast('+1 minuto'); } });
-  $('#fReset').addEventListener('click', () => { const t = focused(); if (t) restart(t); });
-  $('#fRepeat').addEventListener('click', () => { const t = focused(); if (t) { restart(t); blipped.delete(t.id); } });
-  $('#wakeDot').addEventListener('click', () => toast(Wake.s
-    ? '☀️ Lo schermo resta acceso finché c\'è un timer attivo'
-    : 'Schermo acceso non disponibile: imposta Blocco automatico su "Mai"'));
-  // A timer scaduto, un tocco ovunque lo ferma (tranne "Ripeti" e "Indietro")
-  F.el.addEventListener('click', e => {
-    if (!F.el.classList.contains('done')) return;
-    if (e.target.closest('#fRepeat, #fBack, #wakeDot')) return;
-    stopFocused();
+  $('#heroWatch').addEventListener('click', e => openWatch(e.clientX, e.clientY));
+  $('#wClose').addEventListener('click', closeWatch);
+  $('#wPlay').addEventListener('click', wToggle);
+  $('#wReset').addEventListener('click', wReset);
+  $('#wLap').addEventListener('click', wLap);
+  $('.wake-w').addEventListener('click', () => toast(Wake.s
+    ? '☀️ Lo schermo resta acceso mentre il cronometro va'
+    : 'Schermo acceso non attivo: imposta Blocco automatico su "Mai"'));
+  updateHeroWatch();
+
+  $('#rPlay').addEventListener('click', togglePause);
+  $('#rNextBtn').addEventListener('click', () => {
+    const ses = S.ses, i = locate(elapsed());
+    if (i >= 0) seek(ses.cum[i + 1]);
   });
+  $('#rPrev').addEventListener('click', () => {
+    const ses = S.ses, e = elapsed(), i = locate(e);
+    if (i < 0) return;
+    seek(e - ses.cum[i] > 2000 || i === 0 ? ses.cum[i] : ses.cum[i - 1]);
+  });
+  $('#rClose').addEventListener('click', () => {
+    if (!S.ses || S.ses.status === 'done') { closeRun(); return; }
+    $('#confirm').hidden = false;
+  });
+  $('#cNo').addEventListener('click', () => { $('#confirm').hidden = true; });
+  $('#cYes').addEventListener('click', () => { $('#confirm').hidden = true; closeRun(); });
+  $('#rAgain').addEventListener('click', () => { const w = S.ses.w; startSession(w); });
+  $('#rExit').addEventListener('click', closeRun);
+  $('#wakeDot').addEventListener('click', () => toast(Wake.s
+    ? '☀️ Lo schermo resta acceso durante l\'allenamento'
+    : 'Schermo acceso non attivo: imposta Blocco automatico su "Mai"'));
 
   // iOS sblocca l'audio solo dopo un tocco: ogni tocco lo tiene pronto
   ['touchend', 'click', 'keydown'].forEach(ev =>
@@ -566,11 +848,13 @@ function boot() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Wake.sync(); });
 
   setInterval(() => {
-    checkTimers(Date.now());
-    const needSound = S.timers.some(t => t.status !== 'paused');
-    $('#unlockBanner').hidden = !(needSound && !Sound.ok());
+    $('#unlockBanner').hidden = !(S.ses && S.ses.status === 'running' && !Sound.ok());
+    updateHeroWatch();
     Wake.sync();
   }, 1000);
+
+  // Allenamento lasciato aperto: si riprende da dove era
+  if (S.ses) { prepSession(S.ses); openRun(); }
 
   requestAnimationFrame(frame);
 
