@@ -89,7 +89,7 @@
     <div class="r-side">
       <div class="meta">
         <div class="meta-box"><span>Poi</span><b id="rNext"></b></div>
-        <div class="meta-box"><span>Rimanente</span><b id="rLeft"></b></div>
+        <div class="meta-box"><span id="rLeftLbl">Rimanente</span><b id="rLeft"></b></div>
       </div>
       <div class="controls">
         <button id="rPrev" class="ctl" aria-label="Fase precedente">
@@ -175,6 +175,18 @@
   <div class="sheet-actions">
     <button id="kSave" class="ghost">Salva nei miei</button>
     <button id="kStart" class="primary">Avvia</button>
+  </div>
+</section>
+
+<!-- Rotella per scegliere un valore -->
+<div id="pickBg" class="sheet-bg" hidden></div>
+<section id="picker" class="sheet picker" hidden>
+  <div class="grab"></div>
+  <div id="pkTitle" class="pk-title"></div>
+  <div id="pkWheels" class="pk-wheels"></div>
+  <div class="sheet-actions">
+    <button id="pkCancel" class="ghost">Annulla</button>
+    <button id="pkOk" class="primary">OK</button>
   </div>
 </section>
 

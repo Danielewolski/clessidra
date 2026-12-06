@@ -13,6 +13,7 @@ Timer per allenamenti **Round** e **Tabata**, pensato per iPhone e da vedere anc
 - **Round**: preparati → (lavoro + riposo) × round → rinfrescati.
 - **Tabata**: come Round, ma i round si ripetono per più **cicli**, con un riposo tra un ciclo e l'altro.
 - Una fase impostata a 0 viene saltata.
+- **Round infiniti (∞)**: nell'editor premi + oltre 99 round. L'allenamento va avanti finché non premi ✕. Nel JSON: `"round": "infinito"`.
 
 ## Cambiare gli allenamenti di default
 I preset che vedono tutti sono in [`timers.json`](timers.json):

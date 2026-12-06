@@ -133,6 +133,7 @@ body.running .banner { bottom: auto; top: calc(env(safe-area-inset-top) + 12px);
 .segs { padding: 2px; gap: 2px; }
 .segs i { display: block; min-width: 1px; border-radius: 3px; background: var(--c); filter: brightness(1.15) saturate(1.2); opacity: .95; transition: opacity .3s; }
 .segs i.past { opacity: .15; }
+.run.inf .prog { display: none; }
 .segs i.cur { opacity: 1; }
 .fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0; border-right: 3px solid #fff; box-shadow: 2px 0 8px rgba(0,0,0,.4); }
 
@@ -245,7 +246,7 @@ body.running .banner { bottom: auto; top: calc(env(safe-area-inset-top) + 12px);
 .step { display: flex; align-items: center; gap: 4px; }
 .step button { width: 44px; height: 44px; border-radius: 14px; background: rgba(255,255,255,.08); font-size: 24px; font-weight: 600; line-height: 1; touch-action: none; }
 .step button:active { background: rgba(255,255,255,.2); transform: scale(.92); }
-.step output { min-width: 74px; text-align: center; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.step .val { width: auto; min-width: 78px; padding: 0 6px; background: none; border-bottom: 2px dashed rgba(255,255,255,.22); border-radius: 10px; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .k-total { margin: 14px 2px 8px; }
 .k-total .pbar { height: 12px; }
 .k-total-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; font-weight: 700; color: var(--muted); }
@@ -309,3 +310,17 @@ body.running .banner { bottom: auto; top: calc(env(safe-area-inset-top) + 12px);
 .snd-note { margin: 14px 4px; color: var(--muted); font-size: 13.5px; text-align: center; }
 .snd-note b { color: var(--fg); }
 .snd-done { width: 100%; flex: none; }
+
+/* ---------- Rotella ---------- */
+#pickBg { z-index: 40; }
+.picker { z-index: 41; }
+.pk-title { text-align: center; font-size: 20px; font-weight: 800; margin-bottom: 8px; }
+.pk-wheels { position: relative; display: flex; justify-content: center; align-items: center; gap: 4px; height: 220px; margin-bottom: 14px;
+  -webkit-mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent); mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent); }
+.pk-wheels::before { content: ""; position: absolute; left: 10px; right: 10px; top: 88px; height: 44px; border-radius: 14px; background: rgba(255,255,255,.1); pointer-events: none; }
+.wheel { position: relative; width: 92px; height: 220px; padding: 88px 0; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch; perspective: 600px; overscroll-behavior: contain; }
+.wheel::-webkit-scrollbar { display: none; }
+.wheel > div { height: 44px; line-height: 44px; text-align: center; font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums;
+  scroll-snap-align: center; cursor: pointer; will-change: transform, opacity; }
+.pk-unit { font-size: 17px; font-weight: 700; color: var(--muted); margin-right: 12px; }

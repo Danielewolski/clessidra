@@ -17,7 +17,7 @@ const PH = {
 // Campi dell'editor (tempi in secondi)
 const FIELDS = [
   { k: 'prep', label: 'Preparati', hint: 'prima di iniziare', ph: 'prep', time: true, min: 0 },
-  { k: 'work', label: 'Lavoro', ph: 'work', time: true, min: 5 },
+  { k: 'work', label: 'Lavoro', ph: 'work', time: true, min: 1 },
   { k: 'rest', label: 'Riposo', ph: 'rest', time: true, min: 0 },
   { k: 'rounds', label: 'Round', hint: 'lavoro + riposo', time: false, min: 1 },
   { k: 'cycles', label: 'Cicli', hint: 'ripetizioni dei round', time: false, min: 1, tabata: true },
@@ -69,6 +69,10 @@ function toSecs(v) {
   return 0;
 }
 const toCount = v => clamp(Math.round(+v) || 1, 1, 99);
+// Round infiniti: rounds = 0. Nel JSON: "round": "infinito" (oppure "∞" o 0)
+const INF_ROUNDS = 999;  // in pratica: va avanti finché non premi ✕
+const isInf = w => w.rounds === 0;
+const toRounds = v => (v === 0 || v === '0' || /^(∞|inf)/i.test(String(v))) ? 0 : toCount(v);
 function normalize(p) {
   const type = /tabata/i.test(p.tipo || p.type || '') ? 'tabata' : 'round';
   const tab = type === 'tabata';
@@ -76,38 +80,41 @@ function normalize(p) {
     type,
     name: String(p.nome || p.name || (tab ? 'Tabata' : 'Round')).slice(0, 28),
     prep: toSecs(p.preparati ?? p.prep ?? 10),
-    work: Math.max(5, toSecs(p.lavoro ?? p.work ?? 20)),
+    work: Math.max(1, toSecs(p.lavoro ?? p.work ?? 20)),
     rest: toSecs(p.riposo ?? p.rest ?? 0),
-    rounds: toCount(p.round ?? p.rounds ?? 1),
+    rounds: toRounds(p.round ?? p.rounds ?? 1),
     cycles: tab ? toCount(p.cicli ?? p.cycles ?? 1) : 1,
     cycleRest: tab ? toSecs(p.riposoCicli ?? p.cycleRest ?? 0) : 0,
     cool: toSecs(p.rinfrescati ?? p.cool ?? 0),
   };
 }
 // Sequenza delle fasi. Un round = lavoro + riposo. Le fasi da 0 secondi vengono saltate.
-function buildPhases(w) {
+function buildPhases(w, preview = false) {
   const P = [];
   const add = (kind, s, extra = {}) => { if (s > 0) P.push({ kind, dur: s * 1000, ...extra }); };
-  const cycles = w.type === 'tabata' ? w.cycles : 1;
+  const inf = isInf(w);
+  const cycles = w.type === 'tabata' && !inf ? w.cycles : 1;
+  const rounds = inf ? (preview ? 6 : INF_ROUNDS) : w.rounds;
   add('prep', w.prep);
   for (let c = 1; c <= cycles; c++) {
-    for (let r = 1; r <= w.rounds; r++) {
+    for (let r = 1; r <= rounds; r++) {
       add('work', w.work, { round: r, cycle: c });
       add('rest', w.rest, { round: r, cycle: c });
     }
     if (c < cycles) add('cycleRest', w.cycleRest, { cycle: c });
   }
-  add('cool', w.cool);
+  if (!inf) add('cool', w.cool);
   return P;
 }
 const totalSecs = w => buildPhases(w).reduce((a, p) => a + p.dur, 0) / 1000;
+const totalText = w => isInf(w) ? '∞' : hms(totalSecs(w));
 function summary(w) {
-  let s = `<b>${short(w.work)}</b> lavoro · <b>${short(w.rest)}</b> riposo · <b>${w.rounds}</b> round`;
-  if (w.type === 'tabata') s += ` · <b>${w.cycles}</b> ${w.cycles === 1 ? 'ciclo' : 'cicli'}`;
+  let s = `<b>${short(w.work)}</b> lavoro · <b>${short(w.rest)}</b> riposo · <b>${isInf(w) ? '∞' : w.rounds}</b> round`;
+  if (w.type === 'tabata' && !isInf(w)) s += ` · <b>${w.cycles}</b> ${w.cycles === 1 ? 'ciclo' : 'cicli'}`;
   return s;
 }
 function phaseBar(box, w) {
-  box.replaceChildren(...buildPhases(w).map(p => {
+  box.replaceChildren(...buildPhases(w, true).map(p => {
     const i = el('i'); i.style.flexGrow = p.dur; i.style.setProperty('--c', PH[p.kind].color); return i;
   }));
 }
@@ -394,7 +401,10 @@ function openRun(x = innerWidth / 2, y = innerHeight / 2) {
   if (RUN.closing) { RUN.closing.cancel(); RUN.closing = null; }
   RUN.idx = null; RUN.lastBlip = null; RUN.status = null; RUN.digits._s = null;
   $('#rName').textContent = ses.w.name;
-  $('#progSegs').replaceChildren(...ses.phases.map(p => { const i = el('i'); i.style.flexGrow = p.dur; i.style.setProperty('--c', PH[p.kind].color); return i; }));
+  const inf = isInf(ses.w);
+  RUN.el.classList.toggle('inf', inf);
+  $('#rLeftLbl').textContent = inf ? 'Trascorso' : 'Rimanente';
+  $('#progSegs').replaceChildren(...(inf ? [] : ses.phases).map(p => { const i = el('i'); i.style.flexGrow = p.dur; i.style.setProperty('--c', PH[p.kind].color); return i; }));
   $('#confirm').hidden = true;
   RUN.el.classList.remove('done');
   RUN.el.hidden = false;
@@ -429,7 +439,7 @@ function onPhase(idx, first) {
   // Round e ciclo
   const tab = ses.w.type === 'tabata';
   let count = '';
-  if (p.round) count = `Round ${p.round}/${ses.w.rounds}` + (tab ? `<small>Ciclo ${p.cycle}/${ses.w.cycles}</small>` : '');
+  if (p.round) count = (isInf(ses.w) ? `Round ${p.round}` : `Round ${p.round}/${ses.w.rounds}`) + (tab ? `<small>Ciclo ${p.cycle}/${ses.w.cycles}</small>` : '');
   else if (p.kind === 'cycleRest') count = `Ciclo ${p.cycle}/${ses.w.cycles} finito`;
   else if (p.kind === 'prep') count = 'Si parte!';
   else if (p.kind === 'cool') count = 'Ben fatto 💪';
@@ -491,7 +501,7 @@ function updateRun(now) {
   $('#head').setAttribute('cx', 200 + R * Math.cos(a));
   $('#head').setAttribute('cy', 200 + R * Math.sin(a));
   $('#progFill').style.width = (e / ses.total * 100) + '%';
-  const leftTot = fmt(ses.total - e);
+  const leftTot = isInf(ses.w) ? fmt(e) : fmt(ses.total - e);
   if ($('#rLeft').textContent !== leftTot) $('#rLeft').textContent = leftTot;
 
   // Ultimi 3 secondi di ogni fase: bip, cifre che pulsano, lampo
@@ -639,7 +649,7 @@ function makeCard(w, i, mineIndex) {
      <div class="w-act"><span class="ed" role="button" aria-label="Modifica">${ICON.edit}</span>${mineIndex != null ? `<span class="x" role="button" aria-label="Elimina">${ICON.x}</span>` : ''}</div>`);
   b.style.setProperty('--i', i);
   $('.w-name', b).textContent = w.name;
-  $('.w-tot', b).textContent = '⏱ ' + hms(totalSecs(w));
+  $('.w-tot', b).textContent = '⏱ ' + totalText(w);
   phaseBar($('.pbar', b), w);
   $('.ed', b).addEventListener('click', e => { e.stopPropagation(); openSheet(w, mineIndex); });
   const x = $('.x', b);
@@ -661,11 +671,15 @@ function renderLists() {
 const K = { w: null, editIndex: null };
 function stepFor(v, dir) {
   const ref = dir > 0 ? v : v - 1;
-  return ref < 60 ? 5 : ref < 300 ? 15 : 30;
+  return ref < 60 ? 1 : ref < 300 ? 5 : 15;
 }
 function bump(f, dir) {
   const v = K.w[f.k];
-  const max = f.time ? 99 * 60 + 55 : 99;
+  if (f.k === 'rounds') {  // dopo 99 viene ∞ (0)
+    K.w.rounds = v === 0 ? (dir > 0 ? 0 : 99) : v === 99 && dir > 0 ? 0 : clamp(v + dir, 1, 99);
+    renderK(); return;
+  }
+  const max = f.time ? 99 * 60 + 59 : 99;
   K.w[f.k] = clamp(f.time ? v + dir * stepFor(v, dir) : v + dir, f.min, max);
   renderK();
 }
@@ -674,11 +688,12 @@ function renderFields() {
   $('#fields').replaceChildren(...FIELDS.filter(f => !f.tabata || tab).map((f, i) => {
     const row = el('div', 'frow',
       `<div class="fl">${f.label}${f.hint ? `<small>${f.hint}</small>` : ''}</div>
-       <div class="step"><button data-d="-1" aria-label="Meno">−</button><output></output><button data-d="1" aria-label="Più">+</button></div>`);
+       <div class="step"><button data-d="-1" aria-label="Meno">−</button><button class="val" aria-label="Scegli il valore"></button><button data-d="1" aria-label="Più">+</button></div>`);
     row.dataset.k = f.k;
     row.style.animationDelay = (i * 30) + 'ms';
     if (f.ph) row.style.setProperty('--c', PH[f.ph].color);
-    $$('.step button', row).forEach(btn => holdRepeat(btn, () => bump(f, +btn.dataset.d)));
+    $$('.step button[data-d]', row).forEach(btn => holdRepeat(btn, () => bump(f, +btn.dataset.d)));
+    $('.val', row).addEventListener('click', () => openPicker(f));
     return row;
   }));
 }
@@ -699,10 +714,10 @@ function renderK() {
   $$('#typeSeg button').forEach(b => b.classList.toggle('sel', b.dataset.type === w.type));
   $$('#fields .frow').forEach(row => {
     const f = FIELDS.find(x => x.k === row.dataset.k);
-    $('output', row).textContent = f.time ? mss(w[f.k]) : w[f.k];
+    $('.val', row).textContent = f.time ? mss(w[f.k]) : f.k === 'rounds' && isInf(w) ? '∞' : w[f.k];
   });
   phaseBar($('#kBar'), w);
-  $('#kTotal').textContent = hms(totalSecs(w));
+  $('#kTotal').textContent = isInf(w) ? '∞' : hms(totalSecs(w));
   $('#kSave').textContent = K.editIndex != null ? 'Aggiorna' : 'Salva nei miei';
 }
 function kWorkout() {
@@ -747,6 +762,75 @@ function setupSheet() {
     toast(K.editIndex != null ? 'Allenamento aggiornato' : 'Salvato nei tuoi allenamenti');
   });
   $('#sheetBg').addEventListener('click', closeSheet);
+}
+
+/* ---------- rotella (come il timer dell'iPhone) ---------- */
+const ITEM = 44;
+const PK = { f: null, wheels: [] };
+function makeWheel(values, labels, cur) {
+  const w = el('div', 'wheel');
+  values.forEach((v, i) => {
+    const d = el('div'); d.textContent = labels[i];
+    d.addEventListener('click', () => w.scrollTo({ top: i * ITEM, behavior: 'smooth' }));
+    w.appendChild(d);
+  });
+  w._values = values;
+  w._init = Math.max(0, values.indexOf(cur));
+  let raf = 0;
+  w.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => paintWheel(w)); }, { passive: true });
+  return w;
+}
+// Effetto tamburo 3D: le voci lontane dal centro ruotano, rimpiccioliscono e sbiadiscono
+function paintWheel(w) {
+  const st = w.scrollTop;
+  [...w.children].forEach((d, i) => {
+    const dd = (i * ITEM - st) / ITEM, a = Math.min(Math.abs(dd), 3);
+    if (a > 2.9) { d.style.opacity = 0; return; }
+    d.style.transform = `rotateX(${-dd * 22}deg) scale(${1 - a * .08})`;
+    d.style.opacity = 1 - a * .3;
+  });
+}
+const wheelVal = w => w._values[clamp(Math.round(w.scrollTop / ITEM), 0, w._values.length - 1)];
+const unit = t => el('span', 'pk-unit', t);
+function openPicker(f) {
+  PK.f = f;
+  const v = K.w[f.k], box = $('#pkWheels');
+  $('#pkTitle').textContent = f.label;
+  if (f.time) {
+    const mins = [...Array(100).keys()], secs = [...Array(60).keys()];
+    const wm = makeWheel(mins, mins.map(String), Math.floor(v / 60));
+    const ws = makeWheel(secs, secs.map(pad), v % 60);
+    box.replaceChildren(wm, unit('min'), ws, unit('sec'));
+    PK.wheels = [wm, ws];
+  } else {
+    const vals = [...Array(99).keys()].map(i => i + 1);
+    if (f.k === 'rounds') vals.push(0);  // ∞
+    const w = makeWheel(vals, vals.map(x => x === 0 ? '∞' : String(x)), v);
+    box.replaceChildren(w, unit(f.k === 'rounds' ? 'round' : 'cicli'));
+    PK.wheels = [w];
+  }
+  $('#pickBg').hidden = false; $('#picker').hidden = false;
+  PK.wheels.forEach(w => { w.scrollTop = w._init * ITEM; paintWheel(w); });
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    $('#pickBg').classList.add('show'); $('#picker').classList.add('show');
+  }));
+}
+function closePicker() {
+  $('#pickBg').classList.remove('show'); $('#picker').classList.remove('show');
+  setTimeout(() => {
+    if (!$('#picker').classList.contains('show')) { $('#pickBg').hidden = true; $('#picker').hidden = true; }
+  }, 450);
+}
+function confirmPicker() {
+  const f = PK.f;
+  if (f.time) {
+    const s = wheelVal(PK.wheels[0]) * 60 + wheelVal(PK.wheels[1]);
+    K.w[f.k] = clamp(s, f.min, 99 * 60 + 59);
+    if (s < f.min) toast(`${f.label}: almeno ${f.min} secondo`);
+  } else {
+    K.w[f.k] = wheelVal(PK.wheels[0]);
+  }
+  renderK(); closePicker();
 }
 
 /* ---------- scelta del suono ---------- */
@@ -803,6 +887,9 @@ function boot() {
   $$('[data-new]').forEach(b => b.addEventListener('click', () => openSheet(DEFAULTS[b.dataset.new])));
   $('#soundBtn').addEventListener('click', () => { Sound.unlock(); openSoundSheet(); });
   $('#sndBg').addEventListener('click', closeSoundSheet);
+  $('#pickBg').addEventListener('click', closePicker);
+  $('#pkCancel').addEventListener('click', closePicker);
+  $('#pkOk').addEventListener('click', confirmPicker);
   $('#sndDone').addEventListener('click', closeSoundSheet);
   $('#sndVoice').addEventListener('click', () => {
     Sound.voice = !Sound.voice; Sound.savePrefs(); renderSoundSheet();

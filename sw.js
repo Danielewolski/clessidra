@@ -1,7 +1,7 @@
 // Service worker: rende l'app disponibile offline.
 // I file dell'app vengono serviti dalla cache e aggiornati in background;
 // timers.json prova prima la rete, così i preset nuovi arrivano subito.
-const CACHE = 'clessidra-v4';
+const CACHE = 'clessidra-v6';
 const ASSETS = [
   './', 'index.html', 'style.css', 'app.js', 'timers.json', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
