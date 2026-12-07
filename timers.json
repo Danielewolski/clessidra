@@ -5,6 +5,8 @@
     { "nome": "Tabata 15/15 × 6", "tipo": "tabata", "preparati": 10, "lavoro": 15, "riposo": 15, "round": 6, "cicli": 1, "riposoCicli": 0, "rinfrescati": 60 },
     { "nome": "Tabata 15/10 × 7", "tipo": "tabata", "preparati": 10, "lavoro": 15, "riposo": 10, "round": 7, "cicli": 1, "riposoCicli": 0, "rinfrescati": 60 },
     { "nome": "Tabata 8/22 × 20", "tipo": "tabata", "preparati": 10, "lavoro": 8, "riposo": 22, "round": 20, "cicli": 1, "riposoCicli": 0, "rinfrescati": 60 },
+    { "nome": "Tabata 20/10 × 6", "tipo": "tabata", "preparati": 10, "lavoro": 20, "riposo": 10, "round": 6, "cicli": 1, "riposoCicli": 0, "rinfrescati": 60 },
+    { "nome": "Tabata 10/10 × 9", "tipo": "tabata", "preparati": 10, "lavoro": 10, "riposo": 10, "round": 9, "cicli": 1, "riposoCicli": 0, "rinfrescati": 60 },
     { "nome": "Round 4 min × 1", "tipo": "round", "preparati": 10, "lavoro": "4:00", "riposo": "1:00", "round": 1, "rinfrescati": "1:00" },
     { "nome": "Round 2 min ∞", "tipo": "round", "preparati": 10, "lavoro": "2:00", "riposo": "1:00", "round": "infinito", "rinfrescati": 0 }
   ]
